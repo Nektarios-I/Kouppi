@@ -60,3 +60,17 @@ apps/server/data/
 *.blend
 *.mov
 *.mkv
+
+# Private keys and server access notes: never commit
+*.key
+*.key.pub
+*.pem
+*.ppk
+id_rsa*
+*SSH*.txt
+
+# Any SQLite file, whatever the extension
+*.sqlite
+*.sqlite3
+*.sqlite-*
+**/data/*.db*
