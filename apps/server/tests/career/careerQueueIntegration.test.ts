@@ -36,6 +36,7 @@ describe("Career queue integration", () => {
   let serverUrl = "";
   let user1Token = "";
   let user2Token = "";
+  let user3Token = "";
 
   beforeAll(async () => {
     process.env.DATABASE_PATH = tmpDb;
@@ -44,8 +45,10 @@ describe("Career queue integration", () => {
 
     const user1 = await createUser("career_queue_a", "password123");
     const user2 = await createUser("career_queue_b", "password123");
+    const user3 = await createUser("career_queue_c", "password123");
     user1Token = issueTestAuthToken(user1.id, user1.username);
     user2Token = issueTestAuthToken(user2.id, user2.username);
+    user3Token = issueTestAuthToken(user3.id, user3.username);
 
     const server = createKouppiServer({ corsOrigin: "*", websocketOnly: true });
     httpServer = server.httpServer;
@@ -128,13 +131,15 @@ describe("Career queue integration", () => {
   it("removes a player from queue on disconnect before matching", async () => {
     if (!dbAvailable()) return;
 
+    // Users 1 and 2 keep their match seat through the reconnect grace period, so use a player with no match.
+
     const client = ioClient(serverUrl, { transports: ["websocket"] });
     await new Promise<void>((resolve) => client.on("connect", () => resolve()));
     await new Promise<void>((resolve, reject) => {
-      client.emit("career:auth", { token: user1Token }, (err: any) => (err ? reject(err) : resolve()));
+      client.emit("career:auth", { token: user3Token }, (err: any) => (err ? reject(err) : resolve()));
     });
     await new Promise<void>((resolve, reject) => {
-      client.emit("career:joinAnte", { token: user1Token, anteId: "bronze-1" }, (err: any) =>
+      client.emit("career:joinAnte", { token: user3Token, anteId: "bronze-1" }, (err: any) =>
         err ? reject(err) : resolve()
       );
     });
@@ -144,13 +149,13 @@ describe("Career queue integration", () => {
     await new Promise<void>((resolve, reject) => {
       const checker = ioClient(serverUrl, { transports: ["websocket"] });
       checker.on("connect", () => {
-        checker.emit("career:auth", { token: user1Token }, (err: any) => {
+        checker.emit("career:auth", { token: user3Token }, (err: any) => {
           if (err) {
             checker.disconnect();
             reject(err);
             return;
           }
-          checker.emit("career:getQueueStatus", { token: user1Token }, (statusErr: any, data: any) => {
+          checker.emit("career:getQueueStatus", { token: user3Token }, (statusErr: any, data: any) => {
             checker.disconnect();
             if (statusErr) reject(statusErr);
             else {
