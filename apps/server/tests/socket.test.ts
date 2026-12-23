@@ -29,14 +29,16 @@ describe("socket.io room flow", () => {
     const c1: Socket = clientIo(`http://127.0.0.1:${port}`, { autoConnect: true, transports: ["websocket"] });
     const c2: Socket = clientIo(`http://127.0.0.1:${port}`, { autoConnect: true, transports: ["websocket"] });
 
-    await new Promise<void>((resolve, reject) => {
-      c1.on("connect", () => resolve());
-      c1.on("connect_error", (err) => reject(err));
-    });
-    await new Promise<void>((resolve, reject) => {
-      c2.on("connect", () => resolve());
-      c2.on("connect_error", (err) => reject(err));
-    });
+    // Listen on both before waiting: c2 can connect first, and a missed event would hang the test.
+    await Promise.all(
+      [c1, c2].map(
+        (client) =>
+          new Promise<void>((resolve, reject) => {
+            client.on("connect", () => resolve());
+            client.on("connect_error", (err) => reject(err));
+          })
+      )
+    );
 
     const roomId = "vitest-room";
     // Host creates room with config overrides; host auto-joins
