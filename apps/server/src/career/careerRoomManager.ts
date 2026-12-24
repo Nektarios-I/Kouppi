@@ -21,7 +21,7 @@ import {
   startFirstTurn, 
   getRoom,
   closeRoom,
-  snapshot,
+  buildStatePayload,
   setPlayerReady,
   RECONNECT_GRACE_MS,
 } from "../rooms.js";
@@ -591,7 +591,7 @@ function triggerGameStart(room: CareerRoom, io: Server) {
         cosmetics: firstPlayer.cosmetics ?? safePublicCosmetics(firstPlayer.userId),
       },
       gameConfig,
-      Math.floor(Math.random() * 1e9),
+      undefined, // seed: live games shuffle securely
       undefined, // password
       undefined, // publicCode
       {
@@ -655,7 +655,7 @@ function triggerGameStart(room: CareerRoom, io: Server) {
     }
 
     // Get the game state snapshot
-    const gameSnapshot = snapshot(gameRoomId);
+    const gameSnapshot = buildStatePayload(getRoom(gameRoomId)!);
 
     // Emit transition event to all players with game state
     io.to(room.id).emit("career:transitionToGame", {

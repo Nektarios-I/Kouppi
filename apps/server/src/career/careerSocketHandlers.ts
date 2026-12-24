@@ -54,7 +54,6 @@ function careerPlayerCosmetics(userId: string) {
   }
 }
 import { verifyActiveAuthToken } from "../auth/verifyActiveAuth.js";
-import { createRoomWithCreator, snapshot, getRoom, closeRoom, startRoom } from "../rooms.js";
 import type { TableConfig } from "@kouppi/game-core";
 
 // Store socket -> userId mapping for authenticated sockets

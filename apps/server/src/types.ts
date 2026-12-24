@@ -71,7 +71,10 @@ export type Room = {
   id: string;
   /** Short public code for invites (6 chars, case-insensitive lookup) */
   code: string;
-  seed: number;
+  /** Set only by tests; live rooms shuffle from a secure random source. */
+  seed?: number;
+  /** Mid-round reshuffles already announced to the table */
+  announcedReshuffles?: number;
   config: TableConfig;
   maxPlayers: number;
   players: PlayerSession[];

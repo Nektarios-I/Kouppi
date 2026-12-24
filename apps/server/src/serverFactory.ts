@@ -4,7 +4,7 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 import { CreateRoomPayload, JoinRoomPayload, ClientIntent, StartRoomPayload, JoinAsSpectatorPayload, resolveAvatarId, isAvatarId } from "@kouppi/protocol";
 import { 
-  createRoomWithCreator, joinRoom, joinSpectator, leaveRoom, closeRoom, handleClientIntent, applySystemIntent, snapshot, getRoom, roomsInfo, startRoom,
+  createRoomWithCreator, joinRoom, joinSpectator, leaveRoom, closeRoom, handleClientIntent, applySystemIntent, getRoom, roomsInfo, startRoom,
   startTurnTimer, clearTurnTimer, getTurnTimerInfo, resetAfkCount, incrementAfkCount, shouldKickForAfk,
   startFirstTurn, getCurrentPlayerId, syncGamePlayersToRoom, findPlayerBySocket, promoteHost,
   beginDisconnectGrace, cancelDisconnectGrace, RECONNECT_GRACE_MS,
@@ -49,6 +49,7 @@ import { verifyRoomPassword, roomRequiresPassword } from "./security/password.js
 import { sanitizeDisplayName, sanitizeChatText, sanitizeEmote } from "./security/sanitize.js";
 import { checkEventRateLimit, recordEvent, clearRateLimitsForSocket } from "./security/rateLimit.js";
 import { logServerEvent } from "./security/log.js";
+import { guardSocket, runSafely } from "./security/socketGuard.js";
 import { verifyActiveAuthToken } from "./auth/verifyActiveAuth.js";
 import { getRoomStore } from "./stores/initRoomStore.js";
 import { getUserById, getPublicPlayerCosmetics } from "@kouppi/database";
@@ -242,6 +243,7 @@ export function createKouppiServer(opts?: {
   }
 
   io.on("connection", (socket) => {
+    guardSocket(socket);
     logServerEvent("socket_connect", { socketId: socket.id });
 
     function checkRateLimit(
@@ -339,6 +341,37 @@ export function createKouppiServer(opts?: {
       if (!payload) return;
       if (targetSocket) targetSocket.emit("state", payload);
       else io.to(roomId).emit("state", payload);
+
+      const reshuffles = payload.shoe.midRoundReshuffles;
+      if (reshuffles > (room.announcedReshuffles ?? 0)) emitSystemMessage(roomId, "Deck reshuffled");
+      room.announcedReshuffles = reshuffles;
+    }
+
+    /** Send this socket the clock or Stay/Leave prompt it missed while it was away. */
+    function replayTableStatus(roomId: string) {
+      const room = getRoom(roomId);
+      if (!room?.state) return;
+      if (room.decision?.active) {
+        socket.emit("sessionSummary", buildSessionSummary(room));
+        socket.emit("roundDecisionStart", buildDecisionPrompt(room.decision, room.players));
+        return;
+      }
+      const timerInfo = getTurnTimerInfo(roomId);
+      if (timerInfo && !room.state.awaitNext) {
+        socket.emit("turnTimer", { ...timerInfo, currentPlayerId: getCurrentPlayerId(roomId) });
+      }
+    }
+
+    function buildDecisionPrompt(
+      decision: NonNullable<NonNullable<ReturnType<typeof getRoom>>["decision"]>,
+      players: { id: string; name: string }[]
+    ) {
+      return {
+        deadlineTs: decision.deadlineTs,
+        remaining: Math.max(0, Math.ceil((decision.deadlineTs - Date.now()) / 1000)),
+        players: players.map((p) => ({ id: p.id, name: p.name })),
+        choices: decision.choices,
+      };
     }
 
     function emitSystemMessage(roomId: string, message: string) {
@@ -394,6 +427,12 @@ export function createKouppiServer(opts?: {
         );
       }
 
+      // The clock belonged to a turn that no longer exists.
+      if (room.state && !room.state.turn) {
+        clearTurnTimer(roomId);
+        clearTimerInterval(roomId);
+      }
+
       if (room.state && room.state.phase === "Round" && room.state.players.length <= 1) {
         try {
           if (room.state.players.length === 1) {
@@ -437,8 +476,7 @@ export function createKouppiServer(opts?: {
         );
       }
 
-      const snap = snapshot(roomId);
-      if (snap) emitState(roomId);
+      emitState(roomId);
       io.to(roomId).emit("roomUpdate", buildRoomData(room));
       return false;
     }
@@ -471,7 +509,7 @@ export function createKouppiServer(opts?: {
         const data = CreateRoomPayload.parse(payload);
         const publicCode = data.code ? data.code.trim().toUpperCase() : undefined;
         const roomId = data.roomId?.trim() || publicCode || generateRoomCode();
-        if (getRoom(roomId)) {
+        if (resolveRoomIdentifier(roomId) || (publicCode && resolveRoomIdentifier(publicCode))) {
           const err = { code: "room_exists", message: "Room exists" };
           cb ? cb(err) : socket.emit("error", err);
           return;
@@ -519,14 +557,14 @@ export function createKouppiServer(opts?: {
           roomId,
           creator,
           cfg as any,
-          Math.floor(Math.random() * 1e9),
+          undefined,
           data.password,
           publicCode,
           { listedInLobby: data.listedInLobby, presetLabel: data.presetLabel }
         );
         socket.join(roomId);
         const room = getRoom(roomId)!;
-        const ackSnap = snapshot(roomId) ?? null;
+        const ackSnap = buildStatePayload(room) ?? null;
         const roomData = buildJoinAck(room, creator.id, "player");
         logServerEvent("room_created", { roomId, code: room.code, socketId: socket.id });
         if (data.authToken) {
@@ -609,13 +647,10 @@ export function createKouppiServer(opts?: {
         }
         socket.join(resolvedId!);
         const room = getRoom(resolvedId!)!;
-        const snap = snapshot(resolvedId!);
-        const ackSnap = snap ?? null;
+        const ackSnap = buildStatePayload(room) ?? null;
         const roomData = buildJoinAck(room, resolvedPlayer.id, "player");
         io.to(resolvedId!).emit("roomUpdate", buildRoomData(room));
-        if (snap) {
-          io.to(resolvedId!).emit("state", snap);
-        }
+        emitState(resolvedId!);
         emitSystemMessage(resolvedId!, `${resolvedPlayer.name} joined the room`);
         if (data.authToken) {
           const authPayload = verifyActiveAuthToken(data.authToken);
@@ -629,6 +664,7 @@ export function createKouppiServer(opts?: {
         }
         markRateLimit("joinRoom");
         cb ? cb(null, ackSnap, roomData) : socket.emit("state", ackSnap);
+        replayTableStatus(resolvedId!);
       } catch (e: any) {
         const err = { code: "bad_request", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -922,26 +958,18 @@ export function createKouppiServer(opts?: {
         socket.join(roomId);
         
         // Get game state snapshot
-        const snap = snapshot(roomId);
+        const snap = buildStatePayload(room);
         const roomData = {
           players: room.players.map((p: any) => ({ id: p.id, name: p.name, avatar: p.avatar })),
           spectators: room.spectators?.map((s: any) => ({ id: s.id, name: s.name, avatar: s.avatar })) || [],
           hostId: room.hostId,
         };
 
-        // Late subscribers (Career /room handoff) miss the initial turnTimer broadcast —
-        // replay the current timer so the HUD countdown appears immediately.
-        const timerInfo = getTurnTimerInfo(roomId);
-        if (timerInfo && room.state && !room.state.awaitNext) {
-          socket.emit("turnTimer", {
-            ...timerInfo,
-            currentPlayerId: getCurrentPlayerId(roomId),
-          });
-        }
-        
         console.log(`[Career] Player ${playerName} (${playerId}) subscribed to room ${roomId}`);
         
         cb ? cb(null, snap, roomData) : socket.emit("state", snap);
+        // Career players arrive after the first turnTimer broadcast.
+        replayTableStatus(roomId);
       } catch (e: any) {
         const err = { code: "bad_request", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -974,16 +1002,13 @@ export function createKouppiServer(opts?: {
         const i = ClientIntent.parse(intent) as any;
         const playerId = sessionPlayer.id;
 
-        // If this is a player action (not a system action), reset their AFK count
-        const playerActions = ["pass", "bet", "kouppi", "shistri"];
-        if (playerActions.includes(i.type)) {
-          resetAfkCount(resolvedId, playerId);
-          clearTurnTimer(resolvedId);
-          clearTimerInterval(resolvedId);
-          clearFlowTimer(resolvedId);
-        }
-
+        // Throws when the move is not allowed, leaving every timer as it was.
         handleClientIntent(resolvedId, playerId, i);
+        resetAfkCount(resolvedId, playerId);
+        clearTurnTimer(resolvedId);
+        clearTimerInterval(resolvedId);
+        clearFlowTimer(resolvedId);
+
         const afterIntent = getRoom(resolvedId);
         if (afterIntent) trackSessionPot(afterIntent);
         emitState(resolvedId);
@@ -1098,12 +1123,8 @@ export function createKouppiServer(opts?: {
         // Reset all AFK counts
         room.players.forEach(p => p.afkCount = 0);
         
-        const snap = snapshot(resolvedId);
-        io.to(resolvedId).emit("state", snap);
-        
-        // Timer handled by startEligibleTurn
-        
-        cb ? cb(null, snap) : undefined;
+        // State broadcast and timer are handled by startEligibleTurn
+        cb ? cb(null, buildStatePayload(room)) : undefined;
       } catch (e: any) {
         const err = { code: "error", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -1150,7 +1171,7 @@ export function createKouppiServer(opts?: {
         const ackState = updated ? buildStatePayload(updated) : undefined;
         cb ? cb(null, ackState) : (ackState ? socket.emit("state", ackState) : undefined);
       } catch (e: any) {
-        const code = e?.message === "not_host" ? "not_host" : e?.message === "not_enough_players" ? "not_enough_players" : e?.message === "not_all_ready" ? "not_all_ready" : "bad_request";
+        const code = e?.message === "not_host" ? "not_host" : e?.message === "not_enough_players" ? "not_enough_players" : e?.message === "not_all_ready" ? "not_all_ready" : e?.message === "game_in_progress" ? "game_in_progress" : "bad_request";
         const err = { code, message: e?.message || String(e) };
         cb ? cb(err) : socket.emit("error", err);
       }
@@ -1175,7 +1196,7 @@ export function createKouppiServer(opts?: {
         return;
       }
       startTurnTimer(roomId, () => {
-        handleTurnTimeout(roomId);
+        runSafely("turn_timeout", () => handleTurnTimeout(roomId));
       });
       
       // Send periodic timer updates
@@ -1209,7 +1230,7 @@ export function createKouppiServer(opts?: {
       if (!room) return;
       room.flowTimer = setTimeout(() => {
         room.flowTimer = undefined;
-        fn();
+        runSafely("flow_step", fn);
       }, delayMs);
     }
 
@@ -1295,7 +1316,7 @@ export function createKouppiServer(opts?: {
     // Handle turn timeout (player AFK)
     function handleTurnTimeout(roomId: string) {
       const room = getRoom(roomId);
-      if (!room || !room.state) return;
+      if (!room || !room.state || room.state.phase !== "Round") return;
       
       const currentPlayerId = getCurrentPlayerId(roomId);
       if (!currentPlayerId) return;
@@ -1317,16 +1338,14 @@ export function createKouppiServer(opts?: {
       if (shouldKickForAfk(roomId, currentPlayerId)) {
         leaveRoom(roomId, currentPlayerId);
         io.to(roomId).emit("playerKicked", { playerId: currentPlayerId, reason: "afk" });
-        if (finalizePlayerRemoval(roomId, currentPlayerId)) {
-          return;
-        }
+        // Also starts the next player's turn, so there is nothing left to pass here.
+        finalizePlayerRemoval(roomId, currentPlayerId);
+        return;
       }
       
-      // Auto-pass for the timed-out player (if still in game)
+      // Auto-pass for the timed-out player
       try {
-        const roomAfterKick = getRoom(roomId);
-        if (!roomAfterKick?.state) return;
-        if (roomAfterKick.state.turn?.upcards) {
+        if (room.state.turn?.upcards) {
           applySystemIntent(roomId, { type: "pass" });
         }
         applySystemIntent(roomId, { type: "nextPlayer" });
@@ -1401,11 +1420,10 @@ export function createKouppiServer(opts?: {
       io.to(roomId).emit("sessionSummary", summary);
 
       // Broadcast start of decision phase
-      io.to(roomId).emit("roundDecisionStart", {
-        deadlineTs: deadline,
-        players: roomAfterDemote.players.map(p => ({ id: p.id, name: p.name })),
-        choices,
-      });
+      io.to(roomId).emit(
+        "roundDecisionStart",
+        buildDecisionPrompt(roomAfterDemote.decision, roomAfterDemote.players)
+      );
 
       // Periodic updates
       roomAfterDemote.decision.interval = setInterval(() => {
@@ -1426,7 +1444,7 @@ export function createKouppiServer(opts?: {
 
       // Deadline resolution
       roomAfterDemote.decision.timer = setTimeout(() => {
-        resolveDecisionPhase(roomId);
+        runSafely("decision_timeout", () => resolveDecisionPhase(roomId));
       }, DECISION_TIMEOUT_SEC * 1000);
     }
 
@@ -1529,8 +1547,7 @@ export function createKouppiServer(opts?: {
           applySystemIntent(roomId, { type: "nextRound" });
           applySystemIntent(roomId, { type: "ante" });
           startEligibleTurn(roomId);
-          const snap = snapshot(roomId);
-          io.to(roomId).emit("state", snap);
+          emitState(roomId);
           io.to(roomId).emit("roundDecisionEnd", { started: true });
         }
       } catch (e) {
@@ -1673,6 +1690,7 @@ export function createKouppiServer(opts?: {
         const ackState = buildStatePayload(room);
         markRateLimit("joinAsSpectator");
         cb ? cb(null, ackState, roomData) : (ackState ? socket.emit("state", ackState) : undefined);
+        replayTableStatus(resolvedId!);
       } catch (e: any) {
         console.error("joinAsSpectator error", e);
         const err = { code: "error", message: e.message };
@@ -1712,17 +1730,15 @@ export function createKouppiServer(opts?: {
     // Handle disconnect
     socket.on("disconnect", () => {
       clearRateLimitsForSocket(socket.id);
-      // Find any rooms this socket is in and remove them
-      const allRooms = roomsInfo();
-      for (const roomInfo of allRooms) {
-        const room = getRoom(roomInfo.id);
+      // Every room, not only those listed in the lobby: password rooms and Career games are unlisted.
+      for (const rid of getRoomStore().keys()) {
+        const room = getRoom(rid);
         if (!room) continue;
         
         // Check if this is a spectator disconnecting
         const spectatorIndex = room.spectators?.findIndex((s: any) => s.socketId === socket.id) ?? -1;
         if (spectatorIndex >= 0) {
           const spectator = room.spectators![spectatorIndex];
-          const rid = roomInfo.id;
           const spectatorId = spectator.id;
           beginSpectatorDisconnectGrace(room, spectatorId, RECONNECT_GRACE_MS, () => {
             removeSpectator(room, spectatorId);
@@ -1735,11 +1751,12 @@ export function createKouppiServer(opts?: {
         
         const player = room.players.find((p: any) => p.socketId === socket.id);
         if (player) {
-          const rid = roomInfo.id;
           const playerId = player.id;
           beginDisconnectGrace(room, playerId, RECONNECT_GRACE_MS, () => {
-            leaveRoom(rid, playerId);
-            finalizePlayerRemoval(rid, playerId);
+            runSafely("disconnect_grace", () => {
+              leaveRoom(rid, playerId);
+              finalizePlayerRemoval(rid, playerId);
+            });
           });
           emitRoomUpdate(rid);
           startGraceTickBroadcast(room, () => emitRoomUpdate(rid));
@@ -2049,7 +2066,7 @@ export function createKouppiServer(opts?: {
     });
 
     // Lobby listing
-    socket.on("listRooms", async (cb?: (err: any|null, rooms?: any[]) => void) => {
+    socket.on("listRooms", async (_payload: unknown, cb?: (err: any|null, rooms?: any[]) => void) => {
       try {
         const list = await roomsInfoAsync();
         cb ? cb(null, list) : socket.emit("rooms", list);
