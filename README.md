@@ -38,6 +38,7 @@ Play alone against bots, open a room for friends, or climb in career mode. Rooms
 
 - **The server decides.** Browsers send only what a player wants to do. The server checks it, applies the rules and sends back the new state.
 - **One rulebook.** The rules are a pure reducer in `game-core`, shared by the server and single-player mode, with invariant tests.
+- **Fast and permanent.** The server plays from an in-memory database and copies each change to Turso in the background, so hosting it needs no disk.
 - **Typed messages.** Client and server share the same validated message types from `protocol`.
 
 | Folder | Contents |
@@ -46,11 +47,11 @@ Play alone against bots, open a room for friends, or climb in career mode. Rooms
 | [`apps/server`](apps/server) | Express and Socket.IO game server |
 | [`packages/game-core`](packages/game-core) | Rules, deck and bots |
 | [`packages/protocol`](packages/protocol) | Message types |
-| [`packages/database`](packages/database) | SQLite storage |
+| [`packages/database`](packages/database) | SQLite storage, with a permanent copy in Turso |
 
 ## Run it locally
 
-Needs **Node.js 20** (newer versions break `better-sqlite3`) and pnpm 10.
+Needs **Node.js 20 to 22** and pnpm 10.
 
 ```bash
 git clone https://github.com/Nektarios-I/Kouppi.git
@@ -61,7 +62,7 @@ pnpm dev          # web on :3000, server on :4000
 pnpm test
 ```
 
-Settings are listed in [`.env.example`](.env.example). To host the server, see the [deployment guide](docs/GAME_SERVER_DEPLOY.md). The public server sleeps when idle, so the first multiplayer connection can take a minute.
+Settings are listed in [`.env.example`](.env.example). To host the server, see the [hosting guide](docs/HOSTING.md). The public server runs on a free plan, so if it is asleep the first connection can take a minute.
 
 ## License
 
