@@ -27,7 +27,7 @@ Play alone against bots, open a room for friends, or climb in career mode. Rooms
 
 | Home | Multiplayer lobby |
 |---|---|
-| ![Home screen](photo/home.png) | ![Lobby with room creation and join by code](photo/lobby.png) |
+| ![Home screen](photo/home.webp) | ![Lobby with room creation and join by code](photo/lobby.webp) |
 
 ## How it works
 
