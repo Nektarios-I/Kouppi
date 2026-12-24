@@ -13,7 +13,21 @@ import { v4 as uuidv4 } from "uuid";
 import { Server, Socket } from "socket.io";
 import { getAnteOptionById, CAREER_TIERS, canAffordAnte, type AnteTier, type AnteOption } from "./tiers.js";
 import type { MatchFound } from "./queue.js";
-import { getUserById, getPublicPlayerCosmetics } from "@kouppi/database";
+import { runSafely } from "../security/socketGuard.js";
+import {
+  calculateMultiplayerTrophyChange,
+  calculateNewRating,
+  completeMatch,
+  createMatch,
+  creditBankroll,
+  getPublicPlayerCosmetics,
+  getRawDb,
+  getUserById,
+  onCareerMatchFinished,
+  updateMatchStats,
+  updateRatingAndTrophies,
+} from "@kouppi/database";
+import type { CareerPlayerResult } from "./careerResults.js";
 import { 
   createRoomWithCreator, 
   joinRoom, 
@@ -21,7 +35,7 @@ import {
   startFirstTurn, 
   getRoom,
   closeRoom,
-  snapshot,
+  buildStatePayload,
   setPlayerReady,
   RECONNECT_GRACE_MS,
 } from "../rooms.js";
@@ -494,7 +508,7 @@ function startAutoStartTimer(room: CareerRoom, io: Server) {
   });
 
   room.autoStartTimer = setTimeout(() => {
-    triggerGameStart(room, io);
+    runSafely("career_start", () => triggerGameStart(room, io));
   }, AUTO_START_DELAY_MS);
 }
 
@@ -550,6 +564,20 @@ function triggerGameStart(room: CareerRoom, io: Server) {
     }
   }
 
+  // Balances may have changed since the players sat down.
+  const cannotPay = room.players.filter((p) => {
+    const account = getUserById(p.userId);
+    return account && account.bankroll < room.buyIn;
+  });
+  if (cannotPay.length > 0) {
+    io.to(room.id).emit("career:error", {
+      code: "insufficient_bankroll",
+      message: `${cannotPay.map((p) => p.username).join(" and ")} cannot afford the ${room.buyIn} chip buy-in`,
+    });
+    for (const p of cannotPay) removeCareerPlayerByUserId(room.id, p.userId, io);
+    return;
+  }
+
   room.status = "starting";
   room.startedAt = Date.now();
   room.autoStartTimer = null;
@@ -563,7 +591,7 @@ function triggerGameStart(room: CareerRoom, io: Server) {
   // Create game config
   const gameConfig: TableConfig = {
     ante: room.ante,
-    startingBankroll: room.players[0].bankroll, // Use player's bankroll
+    startingBankroll: room.buyIn, // Equal stakes; the rest of each account stays out of play
     minBetPolicy: { type: "fixed", value: room.minBet },
     maxPlayers: room.maxPlayers,
     shistri: { enabled: true, percent: SHISTRI_DEFAULT_PERCENT, minChip: SHISTRI_DEFAULT_MIN_CHIP },
@@ -591,7 +619,7 @@ function triggerGameStart(room: CareerRoom, io: Server) {
         cosmetics: firstPlayer.cosmetics ?? safePublicCosmetics(firstPlayer.userId),
       },
       gameConfig,
-      Math.floor(Math.random() * 1e9),
+      undefined, // seed: live games shuffle securely
       undefined, // password
       undefined, // publicCode
       {
@@ -655,7 +683,7 @@ function triggerGameStart(room: CareerRoom, io: Server) {
     }
 
     // Get the game state snapshot
-    const gameSnapshot = snapshot(gameRoomId);
+    const gameSnapshot = buildStatePayload(getRoom(gameRoomId)!);
 
     // Emit transition event to all players with game state
     io.to(room.id).emit("career:transitionToGame", {
@@ -736,8 +764,9 @@ export function cleanupRoom(roomId: string): boolean {
   // Clear all mappings
   for (const player of room.players) {
     cancelCareerDisconnectGrace(player);
-    socketToRoom.delete(player.socketId);
-    userToRoom.delete(player.userId);
+    // The player may already be seated at another table.
+    if (socketToRoom.get(player.socketId) === roomId) socketToRoom.delete(player.socketId);
+    if (userToRoom.get(player.userId) === roomId) userToRoom.delete(player.userId);
   }
 
   careerRooms.delete(roomId);
@@ -838,20 +867,13 @@ export function isCareerGame(gameRoomId: string): boolean {
 }
 
 /**
- * Handle career game completion - update trophies and bankroll
+ * Settle a finished Career match: move the chips between the two accounts, update
+ * rating, trophies and stats, and record the match. All of it is saved together or
+ * not at all.
  */
 export function handleCareerGameEnd(
   gameRoomId: string,
-  playerResults: Array<{
-    odlayerId?: string;
-    odlayerName?: string;
-    odaying?: number;
-    userId: string;
-    finalBankroll: number;
-    chipsWon: number; // Net chips won/lost during game
-    handsWon: number;
-    handsPlayed: number;
-  }>,
+  playerResults: CareerPlayerResult[],
   io: Server
 ): void {
   const careerRoom = getCareerRoomByGameId(gameRoomId);
@@ -859,145 +881,121 @@ export function handleCareerGameEnd(
     console.log(`[Career] No career room found for game ${gameRoomId}`);
     return;
   }
+  // From here on a second call finds no match to settle.
+  careerGameMapping.delete(gameRoomId);
 
-  console.log(`[Career] Game ${gameRoomId} ended. Processing results...`);
+  const placements = [...playerResults]
+    .sort((x, y) => y.chipsWon - x.chipsWon)
+    .map((p, i) => ({ ...p, placement: i + 1 }));
 
-  // Import database functions dynamically to avoid circular deps
-  import("@kouppi/database").then(({ updateRatingAndTrophies, updateBankroll, updateMatchStats, createMatch, completeMatch, calculateMultiplayerTrophyChange, calculateNewRating, onCareerMatchFinished }) => {
-    // Sort players by chips won (best to worst)
-    const sortedResults = [...playerResults].sort((a, b) => b.chipsWon - a.chipsWon);
-    
-    // Determine placements
-    const placements = sortedResults.map((p, i) => ({ ...p, placement: i + 1 }));
-    
-    // Calculate trophy changes based on performance
-    for (const result of placements) {
-      // Find career player by odlayerId (which is actually userId in career games)
-      const careerPlayer = careerRoom.players.find(p => p.userId === result.userId);
-      if (!careerPlayer) {
-        console.log(`[Career] Could not find career player for userId ${result.userId}`);
-        continue;
-      }
-
-      // Calculate performance score (0-1 based on chips won relative to ante)
-      const maxPossibleWin = careerRoom.ante * careerRoom.players.length * 10; // Rough estimate
-      const performanceScore = Math.max(0, Math.min(1, (result.chipsWon + maxPossibleWin / 2) / maxPossibleWin));
-      
-      // Calculate trophy change using multiplayer formula
-      const trophyChange = calculateMultiplayerTrophyChange(
-        careerPlayer.rating,
-        performanceScore,
-        result.placement,
-        careerRoom.players.length
-      );
-
-      // Update user's trophies and rating
-      const avgOpponentRating = careerRoom.players
-        .filter(p => p.userId !== result.userId)
-        .reduce((sum, p) => sum + p.rating, 0) / (careerRoom.players.length - 1);
-      
-      const isWinner = result.placement === 1;
-      const previousRating = careerPlayer.rating;
-      const newRating = calculateNewRating(
-        previousRating,
-        avgOpponentRating,
-        isWinner ? 1 : 0 // Simple win/loss
-      );
-      // updateRatingAndTrophies expects a rating *delta*, not an absolute rating.
-      const ratingDelta = newRating - previousRating;
-
-      try {
-        // Update rating and trophies
-        updateRatingAndTrophies(result.userId, ratingDelta, trophyChange);
-        
-        // Update bankroll
-        updateBankroll(result.userId, result.finalBankroll);
-
-        updateMatchStats(result.userId, isWinner, Math.max(0, result.chipsWon));
-
-        // Reward system: first-win, missions, season XP (idempotent per event)
-        try {
-          const rewardResult = onCareerMatchFinished({
-            eventId: `${careerRoom.id}:${gameRoomId}:${result.userId}`,
-            userId: result.userId,
-            mode: "career",
-            placement: result.placement,
-            chipsWon: Math.max(0, result.chipsWon),
-            potWon: Math.max(0, result.chipsWon),
-            won: isWinner,
-          });
-          if (rewardResult.firstWin?.applied) {
-            console.log(`[Career] First-win bonus applied for ${careerPlayer.username}`);
-          }
-        } catch (rewardError) {
-          console.error(`[Career] Reward hook failed for ${result.userId}:`, rewardError);
-        }
-        
-        console.log(`[Career] Updated ${careerPlayer.username}: rating ${previousRating} -> ${newRating} (delta ${ratingDelta >= 0 ? "+" : ""}${ratingDelta}), trophies ${trophyChange >= 0 ? '+' : ''}${trophyChange}, bankroll -> ${result.finalBankroll}`);
-      } catch (error) {
-        console.error(`[Career] Failed to update player ${result.userId}:`, error);
-      }
+  try {
+    if (placements.length !== 2 || placements[0]!.chipsWon + placements[1]!.chipsWon !== 0) {
+      throw new Error(`results do not balance: ${JSON.stringify(placements)}`);
     }
+    settleMatch(careerRoom, placements[0]!, placements[1]!);
+  } catch (error) {
+    console.error(`[Career] Match ${gameRoomId} was not settled; accounts are unchanged:`, error);
+  }
 
-    // Create match record (simplified for multiplayer)
-    if (placements.length >= 2) {
-      try {
-        const winner = placements[0];
-        const runnerUp = placements[1];
-        
-        const winnerPlayer = careerRoom.players.find(p => p.userId === winner.userId);
-        const runnerUpPlayer = careerRoom.players.find(p => p.userId === runnerUp.userId);
-        
-        if (winnerPlayer && runnerUpPlayer) {
-          const matchId = createMatch({
-            player1Id: winnerPlayer.userId,
-            player2Id: runnerUpPlayer.userId,
-            player1RatingBefore: winnerPlayer.rating,
-            player2RatingBefore: runnerUpPlayer.rating,
-          });
-          
-          // Complete the match with results
-          const durationSeconds = careerRoom.startedAt 
-            ? Math.floor((Date.now() - careerRoom.startedAt) / 1000)
-            : 0;
-          
-          completeMatch(matchId, {
-            winnerId: winnerPlayer.userId,
-            player1RatingChange: 0, // Already applied above
-            player2RatingChange: 0,
-            player1TrophyChange: 0, // Already applied above
-            player2TrophyChange: 0,
-            roundsPlayed: 1, // Career games count as single rounds for match history
-            durationSeconds,
-            player1FinalBankroll: winner.finalBankroll,
-            player2FinalBankroll: runnerUp.finalBankroll,
-          });
-        }
-      } catch (error) {
-        console.error(`[Career] Failed to create match record:`, error);
-      }
+  const isDraw = placements[0]?.chipsWon === 0;
+  for (const result of placements) {
+    const won = result.placement === 1 && !isDraw;
+    // Reward system: first-win, missions, season XP (idempotent per event)
+    try {
+      onCareerMatchFinished({
+        eventId: `${careerRoom.id}:${gameRoomId}:${result.userId}`,
+        userId: result.userId,
+        mode: "career",
+        placement: result.placement,
+        chipsWon: Math.max(0, result.chipsWon),
+        potWon: Math.max(0, result.chipsWon),
+        won,
+      });
+    } catch (rewardError) {
+      console.error(`[Career] Reward hook failed for ${result.userId}:`, rewardError);
     }
+  }
 
-    // Notify players of results
-    io.to(careerRoom.id).emit("career:gameResults", {
-      gameRoomId,
-      careerRoomId: careerRoom.id,
-      results: placements.map(p => ({
-        userId: p.userId,
-        placement: p.placement,
-        chipsWon: p.chipsWon,
-        finalBankroll: p.finalBankroll,
-      })),
-    });
-
-    // Mark room as finished
-    markRoomFinished(careerRoom.id, io);
-    
-    // Clean up game mapping
-    careerGameMapping.delete(gameRoomId);
-  }).catch(error => {
-    console.error(`[Career] Error processing game end:`, error);
+  io.to(careerRoom.id).emit("career:gameResults", {
+    gameRoomId,
+    careerRoomId: careerRoom.id,
+    results: placements.map((p) => ({
+      userId: p.userId,
+      placement: p.placement,
+      chipsWon: p.chipsWon,
+      finalBankroll: p.finalBankroll,
+    })),
   });
+
+  markRoomFinished(careerRoom.id, io);
+}
+
+/** `first` won `first.chipsWon` chips from `second`; zero means a draw. */
+function settleMatch(careerRoom: CareerRoom, first: CareerPlayerResult, second: CareerPlayerResult): void {
+  const seat = (id: string) => {
+    const player = careerRoom.players.find((p) => p.userId === id);
+    const account = getUserById(id);
+    if (!player || !account) throw new Error(`no seat or account for ${id}`);
+    return { player, account };
+  };
+
+  getRawDb().transaction(() => {
+    const winner = seat(first.userId);
+    const loser = seat(second.userId);
+    const isDraw = first.chipsWon === 0;
+
+    // A balance cannot go below zero, so the winner only gets what the loser really pays.
+    const chips = Math.min(first.chipsWon, loser.account.bankroll);
+    const winnerBalance = creditBankroll(first.userId, chips);
+    const loserBalance = creditBankroll(second.userId, -chips);
+
+    const applyRating = (
+      result: CareerPlayerResult,
+      me: ReturnType<typeof seat>,
+      opponent: ReturnType<typeof seat>,
+      score: number,
+      placement: number
+    ) => {
+      // Performance score: 0-1, from chips won relative to the ante
+      const maxPossibleWin = careerRoom.ante * 2 * 10;
+      const performance = Math.max(0, Math.min(1, (result.chipsWon + maxPossibleWin / 2) / maxPossibleWin));
+      const trophyChange = isDraw
+        ? 0
+        : calculateMultiplayerTrophyChange(me.player.rating, performance, placement, 2);
+      // updateRatingAndTrophies expects a rating *delta*, not an absolute rating.
+      const delta = calculateNewRating(me.player.rating, opponent.player.rating, score) - me.player.rating;
+      const after = updateRatingAndTrophies(result.userId, delta, trophyChange);
+      updateMatchStats(result.userId, score === 1, Math.max(0, result.chipsWon));
+      return {
+        rating: after.newRating - me.account.rating,
+        trophies: after.newTrophies - me.account.trophies,
+      };
+    };
+    const winnerChange = applyRating(first, winner, loser, isDraw ? 0.5 : 1, 1);
+    const loserChange = applyRating(second, loser, winner, isDraw ? 0.5 : 0, 2);
+
+    const matchId = createMatch({
+      player1Id: first.userId,
+      player2Id: second.userId,
+      player1RatingBefore: winner.account.rating,
+      player2RatingBefore: loser.account.rating,
+    });
+    completeMatch(matchId, {
+      winnerId: isDraw ? null : first.userId,
+      player1RatingChange: winnerChange.rating,
+      player2RatingChange: loserChange.rating,
+      player1TrophyChange: winnerChange.trophies,
+      player2TrophyChange: loserChange.trophies,
+      roundsPlayed: Math.max(first.handsPlayed, second.handsPlayed),
+      durationSeconds: careerRoom.startedAt ? Math.floor((Date.now() - careerRoom.startedAt) / 1000) : 0,
+      player1FinalBankroll: winnerBalance,
+      player2FinalBankroll: loserBalance,
+      player1HandsPlayed: first.handsPlayed,
+      player1HandsWon: first.handsWon,
+      player2HandsPlayed: second.handsPlayed,
+      player2HandsWon: second.handsWon,
+    });
+  })();
 }
 
 /**

@@ -18,10 +18,20 @@ export const PlayerCosmetics = z.object({
 });
 export type PlayerCosmetics = z.infer<typeof PlayerCosmetics>;
 
+// Upper bounds for text sent by clients
+const PlayerId = z.string().min(1).max(64);
+const RoomRef = z.string().min(3).max(64);
+const RoomPassword = z.string().max(64);
+const AuthToken = z.string().max(4096);
+const SeatToken = z.string().min(16).max(256);
+/** Keeps every pot and stack far inside exact integer range. */
+const MAX_CHIPS = 1_000_000_000;
+const Chips = z.number().int().min(1).max(MAX_CHIPS);
+
 // Player identity
 export const PlayerIdentity = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
+  id: PlayerId,
+  name: z.string().min(1).max(64),
   avatar: AvatarConfig.optional(),
   cosmetics: PlayerCosmetics.optional(),
 });
@@ -29,22 +39,22 @@ export type PlayerIdentity = z.infer<typeof PlayerIdentity>;
 
 // Room lifecycle
 // Room config (subset of TableConfig) as partial overrides
-const MinBetPolicy = z.object({ type: z.literal("fixed"), value: z.number().int().min(1) });
-const ShistriConfig = z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(100), minChip: z.number().int().min(1) });
+const MinBetPolicy = z.object({ type: z.literal("fixed"), value: Chips });
+const ShistriConfig = z.object({ enabled: z.boolean(), percent: z.number().int().min(1).max(100), minChip: Chips });
 export const AnteProgressionConfig = z.object({
   enabled: z.boolean(),
   intervalRounds: z.number().int().min(1).max(100),
   strategy: z.enum(["MULTIPLY", "ADD"]),
   multiplier: z.number().min(1).max(100),
-  incrementAmount: z.number().int().min(0).nullable(),
-  maxAnte: z.number().int().min(1).nullable().optional(),
-  startingAnte: z.number().int().min(1),
+  incrementAmount: z.number().int().min(0).max(MAX_CHIPS).nullable(),
+  maxAnte: Chips.nullable().optional(),
+  startingAnte: Chips,
 });
 export type AnteProgressionConfig = z.infer<typeof AnteProgressionConfig>;
 
 export const RoomConfig = z.object({
-  ante: z.number().int().min(1),
-  startingBankroll: z.number().int().min(1),
+  ante: Chips,
+  startingBankroll: Chips,
   minBetPolicy: MinBetPolicy,
   shistri: ShistriConfig,
   maxPlayers: z.number().int().min(2).max(20),
@@ -64,16 +74,16 @@ export const RoomConfig = z.object({
 });
 
 export const CreateRoomPayload = z.object({
-  roomId: z.string().min(3).optional(),
+  roomId: RoomRef.optional(),
   /** Optional 6-char public code; server generates if omitted */
   code: z.string().min(4).max(8).optional(),
   creator: PlayerIdentity,
   config: RoomConfig.partial().default({}),
-  password: z.string().optional(),
+  password: RoomPassword.optional(),
   listedInLobby: z.boolean().optional(),
   presetLabel: z.string().max(32).optional(),
   /** Optional JWT — binds host seat to logged-in account */
-  authToken: z.string().optional(),
+  authToken: AuthToken.optional(),
 });
 export type CreateRoomPayload = z.infer<typeof CreateRoomPayload>;
 
@@ -132,22 +142,22 @@ export type RoomUpdatePayload = z.infer<typeof RoomUpdatePayload>;
 
 /** Join/create ack includes a per-seat secret for reconnect (not broadcast to other clients). */
 export const RoomJoinAck = RoomUpdatePayload.extend({
-  joinSessionToken: z.string().min(16).optional(),
+  joinSessionToken: SeatToken.optional(),
 });
 export type RoomJoinAck = z.infer<typeof RoomJoinAck>;
 
 export const JoinRoomPayload = z.object({
-  roomId: z.string().min(1), // Room id or public code (case-insensitive)
+  roomId: z.string().min(1).max(64), // Room id or public code (case-insensitive)
   player: PlayerIdentity,
-  password: z.string().optional(),
+  password: RoomPassword.optional(),
   /** Required to reclaim an existing seat after disconnect grace */
-  joinSessionToken: z.string().min(16).optional(),
+  joinSessionToken: SeatToken.optional(),
   /** Optional JWT — binds seat to logged-in account */
-  authToken: z.string().optional(),
+  authToken: AuthToken.optional(),
 });
 export type JoinRoomPayload = z.infer<typeof JoinRoomPayload>;
 
-export const StartRoomPayload = z.object({ roomId: z.string().min(3), by: z.string().min(1) });
+export const StartRoomPayload = z.object({ roomId: RoomRef, by: PlayerId });
 export type StartRoomPayload = z.infer<typeof StartRoomPayload>;
 
 // Game intents (proxy to game-core Action)
@@ -187,11 +197,11 @@ export const Intent = z.union([
 export type Intent = z.infer<typeof Intent>;
 
 export const JoinAsSpectatorPayload = z.object({
-  roomId: z.string().min(3),
+  roomId: RoomRef,
   spectator: PlayerIdentity,
-  password: z.string().optional(),
-  joinSessionToken: z.string().min(16).optional(),
-  authToken: z.string().optional(),
+  password: RoomPassword.optional(),
+  joinSessionToken: SeatToken.optional(),
+  authToken: AuthToken.optional(),
 });
 export type JoinAsSpectatorPayload = z.infer<typeof JoinAsSpectatorPayload>;
 

@@ -87,7 +87,8 @@ export interface RoundInfo {
 }
 
 export interface GameState {
-  seed: number;
+  /** Null when the shuffle comes from a secure source and cannot be replayed. */
+  seed: number | null;
   rng: () => number;
   deck: Card[];
   discard: Card[];
@@ -102,6 +103,8 @@ export interface GameState {
     shoeSize: number;
     generation: number;
     shuffleCount: number;
+    /** Times the used cards were shuffled back in during a round. */
+    midRoundReshuffles: number;
     remaining: number;
   };
   turn: TurnInfo | null;

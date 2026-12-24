@@ -24,6 +24,10 @@ export interface MatchRecord {
   durationSeconds: number;
   player1FinalBankroll: number;
   player2FinalBankroll: number;
+  player1HandsPlayed: number;
+  player1HandsWon: number;
+  player2HandsPlayed: number;
+  player2HandsWon: number;
 }
 
 /**
@@ -55,6 +59,10 @@ function rowToMatch(row: any): MatchRecord {
     durationSeconds: row.duration_seconds,
     player1FinalBankroll: row.player1_final_bankroll,
     player2FinalBankroll: row.player2_final_bankroll,
+    player1HandsPlayed: row.player1_hands_played,
+    player1HandsWon: row.player1_hands_won,
+    player2HandsPlayed: row.player2_hands_played,
+    player2HandsWon: row.player2_hands_won,
   };
 }
 
@@ -102,6 +110,10 @@ export function completeMatch(
     durationSeconds: number;
     player1FinalBankroll: number;
     player2FinalBankroll: number;
+    player1HandsPlayed?: number;
+    player1HandsWon?: number;
+    player2HandsPlayed?: number;
+    player2HandsWon?: number;
   }
 ): void {
   const db = getRawDb();
@@ -116,7 +128,11 @@ export function completeMatch(
       rounds_played = ?,
       duration_seconds = ?,
       player1_final_bankroll = ?,
-      player2_final_bankroll = ?
+      player2_final_bankroll = ?,
+      player1_hands_played = ?,
+      player1_hands_won = ?,
+      player2_hands_played = ?,
+      player2_hands_won = ?
     WHERE id = ?
   `).run(
     data.winnerId,
@@ -128,6 +144,10 @@ export function completeMatch(
     data.durationSeconds,
     data.player1FinalBankroll,
     data.player2FinalBankroll,
+    data.player1HandsPlayed ?? 0,
+    data.player1HandsWon ?? 0,
+    data.player2HandsPlayed ?? 0,
+    data.player2HandsWon ?? 0,
     matchId
   );
 }

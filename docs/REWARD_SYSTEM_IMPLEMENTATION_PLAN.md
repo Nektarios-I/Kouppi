@@ -100,7 +100,7 @@ KOUPPI is a pnpm monorepo:
 3. **Match-derived rewards = Career only** in V1 (single-player is client-authoritative).
 4. **Mission completion is claim-based** (not auto-claim) for clearer anti-duplication UX.
 5. **Weekly missions: no reroll** in V1.
-6. **`creditBankroll` increments** chips; Career end still sets absolute bankroll from match, then reward deltas apply after.
+6. **`creditBankroll` increments** chips; Career settlement also moves chips as a delta (won or lost against the buy-in), then reward deltas apply after.
 
 ### Risks
 

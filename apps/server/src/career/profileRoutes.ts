@@ -162,10 +162,16 @@ router.get("/", (req, res) => {
 
 export const leaderboardRouter = Router();
 
+/** Read a paging value, kept within bounds: SQLite treats a negative LIMIT as "everything". */
+function pageNumber(value: unknown, fallback: number, min: number, max: number): number {
+  const n = parseInt(String(value), 10);
+  return Number.isNaN(n) ? fallback : Math.min(max, Math.max(min, n));
+}
+
 leaderboardRouter.get("/", (req, res) => {
   try {
-    const limit = Math.min(100, parseInt(req.query.limit as string) || 50);
-    const offset = parseInt(req.query.offset as string) || 0;
+    const limit = pageNumber(req.query.limit, 50, 1, 100);
+    const offset = pageNumber(req.query.offset, 0, 0, 1_000_000);
     
     const players = getLeaderboard(limit, offset);
     
@@ -193,8 +199,8 @@ matchesRouter.get("/", requireAuth, (req: AuthenticatedRequest, res) => {
       return;
     }
     
-    const limit = Math.min(50, parseInt(req.query.limit as string) || 20);
-    const offset = parseInt(req.query.offset as string) || 0;
+    const limit = pageNumber(req.query.limit, 20, 1, 50);
+    const offset = pageNumber(req.query.offset, 0, 0, 1_000_000);
     
     const matches = getPlayerMatches(req.user.userId, limit, offset);
     
@@ -211,7 +217,7 @@ matchesRouter.get("/", requireAuth, (req: AuthenticatedRequest, res) => {
 // GET /api/matches/recent - Get recent global matches
 matchesRouter.get("/recent", (req, res) => {
   try {
-    const limit = Math.min(50, parseInt(req.query.limit as string) || 20);
+    const limit = pageNumber(req.query.limit, 20, 1, 50);
     const matches = getRecentMatches(limit);
     
     res.json({
@@ -227,8 +233,8 @@ matchesRouter.get("/recent", (req, res) => {
 // GET /api/matches/:userId - Get any user's match history
 matchesRouter.get("/:userId", optionalAuth, (req: AuthenticatedRequest, res) => {
   try {
-    const limit = Math.min(50, parseInt(req.query.limit as string) || 20);
-    const offset = parseInt(req.query.offset as string) || 0;
+    const limit = pageNumber(req.query.limit, 20, 1, 50);
+    const offset = pageNumber(req.query.offset, 0, 0, 1_000_000);
     
     const matches = getPlayerMatches(req.params.userId, limit, offset);
     

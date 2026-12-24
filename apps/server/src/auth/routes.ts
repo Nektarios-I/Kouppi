@@ -20,6 +20,9 @@ import {
 } from "@kouppi/database";
 import { generateToken } from "./jwt.js";
 import { requireAuth, AuthenticatedRequest } from "./middleware.js";
+import { clientAddress, refundAttempt, sendTooManyAttempts, takeAttempt } from "../security/attemptLimit.js";
+
+const MINUTE = 60_000;
 
 const router = Router();
 
@@ -36,8 +39,8 @@ const RegisterSchema = z.object({
 });
 
 const LoginSchema = z.object({
-  username: z.string().min(1),
-  password: z.string().min(1),
+  username: z.string().min(1).max(64),
+  password: z.string().min(1).max(100),
 });
 
 /**
@@ -47,7 +50,13 @@ const LoginSchema = z.object({
 router.post("/register", async (req, res) => {
   try {
     const data = RegisterSchema.parse(req.body);
-    
+
+    const wait = takeAttempt([{ key: `register:${clientAddress(req)}`, max: 10, windowMs: 60 * MINUTE }]);
+    if (wait !== null) {
+      sendTooManyAttempts(res, wait);
+      return;
+    }
+
     const profile = await createUser(data.username, data.password, data.avatar);
     const session = createSession(profile.id);
     const token = generateToken(profile.id, profile.username, session.token);
@@ -112,8 +121,24 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     const data = LoginSchema.parse(req.body);
-    
+
+    // Counted before the slow password check so that parallel guesses are counted too.
+    // The limit across all addresses is high, so that others cannot easily lock a player out.
+    const address = clientAddress(req);
+    const username = data.username.toLowerCase();
+    const limits = [
+      { key: `login:${address}:${username}`, max: 10, windowMs: 15 * MINUTE },
+      { key: `login-address:${address}`, max: 60, windowMs: 15 * MINUTE },
+      { key: `login-user:${username}`, max: 100, windowMs: 60 * MINUTE },
+    ];
+    const wait = takeAttempt(limits);
+    if (wait !== null) {
+      sendTooManyAttempts(res, wait);
+      return;
+    }
+
     const user = await validateCredentials(data.username, data.password);
+    if (user) refundAttempt(limits);
     
     if (!user) {
       res.status(401).json({
@@ -229,6 +254,11 @@ router.get("/me", requireAuth, (req: AuthenticatedRequest, res) => {
  */
 router.post("/refresh", requireAuth, (req: AuthenticatedRequest, res) => {
   try {
+    const wait = takeAttempt([{ key: `refresh:${clientAddress(req)}`, max: 60, windowMs: 15 * MINUTE }]);
+    if (wait !== null) {
+      sendTooManyAttempts(res, wait);
+      return;
+    }
     if (!req.user) {
       res.status(401).json({
         success: false,

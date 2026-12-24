@@ -4,8 +4,10 @@ import {
   SHISTRI_DEFAULT_PERCENT,
   SHISTRI_DEFAULT_MIN_CHIP,
   normalizeAnteProgression,
+  toPublicState,
 } from "@kouppi/game-core";
-import type { Action } from "@kouppi/game-core";
+import type { Action, PublicGameState } from "@kouppi/game-core";
+import { secureRandom } from "./security/secureRandom.js";
 import type { Room, PlayerSession, SpectatorSession, AvatarConfig } from "./types.js";
 import { hashRoomPassword } from "./security/password.js";
 import { generateJoinSessionToken, isValidJoinSessionToken } from "./security/joinToken.js";
@@ -125,13 +127,14 @@ export function bumpStateRevision(room: Room): number {
   return room.stateRevision;
 }
 
-export function buildStatePayload(room: Room): (NonNullable<Room["state"]> & {
+/** Game state for clients. Every emit and acknowledgement must go through this. */
+export function buildStatePayload(room: Room): (PublicGameState & {
   version: number;
-  revealPending?: boolean;
+  revealPending: boolean;
 }) | undefined {
   if (!room.state) return undefined;
   return {
-    ...room.state,
+    ...toPublicState(room.state),
     version: room.stateRevision ?? 0,
     revealPending: !!room.revealPending,
   };
@@ -178,7 +181,8 @@ export function buildRoomUpdatePayload(room: Room): {
           ? Math.max(0, Math.ceil((s.disconnectedAt + RECONNECT_GRACE_MS - now) / 1000))
           : null,
       })) || [],
-    hostId: room.hostId,
+    // Career opponents are equals: clients must not show host controls.
+    hostId: isCareerRoom(room) ? undefined : room.hostId,
     chatMutedAll: !!room.chatMutedAll,
     chatMutedPlayerIds: room.chatMutedPlayerIds ? [...room.chatMutedPlayerIds] : [],
     config: {
@@ -224,7 +228,7 @@ export const RECONNECT_GRACE_MS = 45_000;
 /** Intents that clients may send; system flow is server-only */
 export const CLIENT_INTENT_TYPES = new Set(["pass", "bet", "kouppi", "shistri"]);
 
-export function createRoom(id: string, config: Room["config"], seed: number, maxPlayers = 8, code?: string): Room {
+export function createRoom(id: string, config: Room["config"], seed: number | undefined, maxPlayers = 8, code?: string): Room {
   const roomCode = code ?? (id.length <= 8 ? normalizeRoomCode(id) : generateRoomCode());
   const room: Room = { 
     id, 
@@ -251,7 +255,8 @@ export function createRoomWithCreator(
   id: string,
   creator: PlayerSession,
   config: Partial<Room["config"]>,
-  seed: number,
+  /** Reproducible shuffles for tests. Live rooms pass undefined and shuffle securely. */
+  seed: number | undefined,
   password?: string,
   code?: string,
   options?: { listedInLobby?: boolean; presetLabel?: string },
@@ -282,7 +287,10 @@ export function createRoomWithCreator(
   const hasPassword = !!(password && password.trim().length > 0);
   base.listedInLobby = options?.listedInLobby ?? !hasPassword;
   if (options?.presetLabel) base.presetLabel = options.presetLabel;
-  if (metadata) base.metadata = metadata;
+  if (metadata) {
+    base.metadata = metadata;
+    base.career = { stacks: {}, handsWon: {}, settled: false };
+  }
   // Hash optional password for private rooms
   if (password && password.trim().length > 0) {
     base.passwordHash = hashRoomPassword(password.trim());
@@ -718,19 +726,24 @@ export function syncGamePlayersToRoom(id: string): void {
   if (!same) {
     // Calculate the new currentIndex before removing players
     let newCurrentIndex = 0;
-    if (currentPlayer && !currentPlayerLeaving) {
-      // Find the current player's new position
-      const newIdx = newPlayers.findIndex(p => p.id === currentPlayer.id);
-      newCurrentIndex = newIdx >= 0 ? newIdx : 0;
-    } else if (currentPlayerLeaving && newPlayers.length > 0) {
-      // Current player is leaving - use their old index position (clamped)
-      newCurrentIndex = Math.min(room.state.currentIndex, newPlayers.length - 1);
+    if (currentPlayer && newPlayers.length > 0) {
+      // The current player, or the first remaining player after them in turn order.
+      const old = room.state.players;
+      let i = room.state.currentIndex;
+      while (!allowedIds.has(old[i]!.id)) i = (i + 1) % old.length;
+      newCurrentIndex = newPlayers.findIndex((p) => p.id === old[i]!.id);
+      // After a finished move the server still advances one seat; step back so nobody is skipped.
+      if (currentPlayerLeaving && room.state.awaitNext) {
+        newCurrentIndex = (newCurrentIndex - 1 + newPlayers.length) % newPlayers.length;
+      }
     }
     
     room.state.players = newPlayers;
     
     // Clear turn if the turn player left
     if (turnPlayerLeaving) {
+      const up = room.state.turn?.upcards;
+      if (up) room.state.discard.push(up.a, up.b);
       room.state.turn = null;
       room.state.history.push("Turn cleared - player left the game");
     }
@@ -746,6 +759,7 @@ export function syncGamePlayersToRoom(id: string): void {
     
     // Log removed players
     for (const removed of removedPlayers) {
+      if (room.career) room.career.stacks[removed.id] = removed.bankroll;
       room.state.history.push(`${removed.name} left the game`);
     }
     room.state.history.push("Players synced to room");
@@ -767,12 +781,24 @@ export function closeRoom(id: string): void {
   store().delete(id);
 }
 
+export function isCareerRoom(room: Room): boolean {
+  return room.metadata?.matchType === "career";
+}
+
+export function recordCareerHandWon(room: Room, playerId: string): void {
+  if (!room.career) return;
+  room.career.handsWon[playerId] = (room.career.handsWon[playerId] ?? 0) + 1;
+}
+
 /** Apply a client gameplay intent (pass/bet/kouppi/shistri only). */
 export function handleClientIntent(id: string, playerId: string, intent: Action): Room {
   if (!CLIENT_INTENT_TYPES.has(intent.type)) {
     throw new Error("forbidden_intent");
   }
-  return handleIntent(id, playerId, intent);
+  const room = handleIntent(id, playerId, intent);
+  // Only a winning move can empty the pot, so whoever ended the round won it.
+  if (room.state?.phase === "RoundEnd") recordCareerHandWon(room, playerId);
+  return room;
 }
 
 /** Apply a system intent (server-only flow control). */
@@ -945,7 +971,7 @@ export function resetRoomForPlayAgain(roomId: string, hostId: string): Room {
   room.started = false;
   room.decision = undefined;
   room.turnStartTime = undefined;
-  room.seed = Math.floor(Math.random() * 1e9);
+  room.seed = undefined;
   room.sessionStats = { handsPlayed: 0, biggestPot: 0 };
 
   for (const p of room.players) {
@@ -1054,11 +1080,12 @@ export function startRoom(id: string, by: string): Room {
   if (!resolved) throw new Error("room_not_found");
   const room = store().get(resolved)!;
   if (room.hostId !== by) throw new Error("not_host");
+  if (room.started || room.state) throw new Error("game_in_progress");
   if (room.players.length < 2) throw new Error("not_enough_players");
   if (!allPlayersReady(room)) throw new Error("not_all_ready");
   room.state = initGame({
     players: room.players.map((p: PlayerSession) => ({ id: p.id, name: p.name })),
-    seed: room.seed,
+    ...(room.seed === undefined ? { rng: secureRandom } : { seed: room.seed }),
     config: room.config,
   });
   // Transition from Lobby into a playable Round immediately

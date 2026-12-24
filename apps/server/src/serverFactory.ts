@@ -4,7 +4,7 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 import { CreateRoomPayload, JoinRoomPayload, ClientIntent, StartRoomPayload, JoinAsSpectatorPayload, resolveAvatarId, isAvatarId } from "@kouppi/protocol";
 import { 
-  createRoomWithCreator, joinRoom, joinSpectator, leaveRoom, closeRoom, handleClientIntent, applySystemIntent, snapshot, getRoom, roomsInfo, startRoom,
+  createRoomWithCreator, joinRoom, joinSpectator, leaveRoom, closeRoom, handleClientIntent, applySystemIntent, isCareerRoom, recordCareerHandWon, getRoom, roomsInfo, startRoom,
   startTurnTimer, clearTurnTimer, getTurnTimerInfo, resetAfkCount, incrementAfkCount, shouldKickForAfk,
   startFirstTurn, getCurrentPlayerId, syncGamePlayersToRoom, findPlayerBySocket, promoteHost,
   beginDisconnectGrace, cancelDisconnectGrace, RECONNECT_GRACE_MS,
@@ -37,7 +37,8 @@ import rewardsRoutes from "./rewards/routes.js";
 import { persistCasualFriendsSessionFromRoom } from "./casual/persistCasualSession.js";
 import { registerCareerHandlers } from "./career/careerSocketHandlers.js";
 import { registerFriendHandlers, updateAndBroadcastPresence } from "./friends/friendSocketHandlers.js";
-import { isCareerGame, handleCareerGameEnd, getCareerRoomByGameId, handleMatchFound, startCareerStaleRoomCleanup, stopCareerStaleRoomCleanup, getRoomBySocket, buildCareerRoomUpdatePayload } from "./career/careerRoomManager.js";
+import { computeCareerResults } from "./career/careerResults.js";
+import { handleCareerGameEnd, handleMatchFound, startCareerStaleRoomCleanup, stopCareerStaleRoomCleanup, getRoomBySocket, buildCareerRoomUpdatePayload } from "./career/careerRoomManager.js";
 import { setCareerGameKickoff } from "./career/careerGameKickoff.js";
 import {
   setOnMatchFound,
@@ -49,6 +50,7 @@ import { verifyRoomPassword, roomRequiresPassword } from "./security/password.js
 import { sanitizeDisplayName, sanitizeChatText, sanitizeEmote } from "./security/sanitize.js";
 import { checkEventRateLimit, recordEvent, clearRateLimitsForSocket } from "./security/rateLimit.js";
 import { logServerEvent } from "./security/log.js";
+import { guardSocket, runSafely } from "./security/socketGuard.js";
 import { verifyActiveAuthToken } from "./auth/verifyActiveAuth.js";
 import { getRoomStore } from "./stores/initRoomStore.js";
 import { getUserById, getPublicPlayerCosmetics } from "@kouppi/database";
@@ -65,21 +67,47 @@ function loadPublicCosmetics(userId: string, skipCareerDatabase: boolean): Playe
   }
 }
 
+function identityError(code: string): { code: string; message: string } {
+  return {
+    code,
+    message:
+      code === "auth_required"
+        ? "That player ID belongs to an account. Please sign in again."
+        : "Invalid player",
+  };
+}
+
+function isRegisteredId(id: string): boolean {
+  try {
+    return !!getUserById(id);
+  } catch {
+    // No database: accounts cannot be used at all, but casual play still works.
+    return false;
+  }
+}
+
 function resolveJoinIdentity(
   identity: { id: string; name: string; avatar?: AvatarConfig },
   authToken: string | undefined,
-  skipCareerDatabase: boolean
+  skipCareerDatabase: boolean,
+  /** The client proved with the seat's own secret that this ID is already theirs here. */
+  ownsSeat = false
 ): {
   identity: { id: string; name: string; avatar?: AvatarConfig; cosmetics?: PlayerCosmetics };
 } | { error: string } {
-  const guest = { identity: { id: identity.id, name: identity.name, avatar: identity.avatar } };
+  // Chat uses this ID for messages from the server itself.
+  if (identity.id === "system") return { error: "bad_request" };
+  const guest =
+    !skipCareerDatabase && !ownsSeat && isRegisteredId(identity.id)
+      ? { error: "auth_required" }
+      : { identity: { id: identity.id, name: identity.name, avatar: identity.avatar } };
   if (!authToken) {
     return guest;
   }
   const payload = verifyActiveAuthToken(authToken);
   if (!payload) {
-    // Stale browser JWT after DB/session reset — allow casual multiplayer as guest
-    // instead of blocking Create/Join with "login session expired".
+    // Stale browser JWT after a database reset: the account is gone, so its old ID
+    // may play as a guest. If the account still exists, a new login is needed.
     logServerEvent("auth_token_stale_guest_fallback", {
       playerId: identity.id,
       skipCareerDatabase,
@@ -151,7 +179,7 @@ export function createKouppiServer(opts?: {
   const app = express();
   const corsOriginOption = createCorsOriginOption(opts?.corsOrigin ?? "*");
   app.use(cors({ origin: corsOriginOption }));
-  app.use(express.json()); // Parse JSON request bodies for API routes
+  app.use(express.json({ limit: "16kb" }));
 
   // Root route so visiting http://localhost:4000 doesn't look broken.
   app.get("/", (_req, res) => {
@@ -180,11 +208,21 @@ export function createKouppiServer(opts?: {
   app.use("/api/career", careerHttpRoutes);
   app.use("/api/rewards", rewardsRoutes);
 
+  // Oversized or broken request bodies get the same JSON error shape as everything else.
+  app.use((error: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) return next(error);
+    const status = typeof error?.status === "number" && error.status < 500 ? error.status : 500;
+    if (status === 500) logServerEvent("http_error", { errorMessage: String(error?.message ?? error) });
+    const code = status === 413 ? "too_large" : status === 500 ? "server_error" : "bad_request";
+    res.status(status).json({ success: false, error: status === 413 ? "Request too large" : "Invalid request", code });
+  });
+
   const httpServer = createServer(app);
   const websocketOnly = opts?.websocketOnly ?? process.env.NODE_ENV === "production";
   const io = new Server(httpServer, {
     cors: { origin: corsOriginOption },
     transports: websocketOnly ? ["websocket"] : ["websocket", "polling"],
+    maxHttpBufferSize: 32 * 1024, // the largest real message is a few KB
   });
 
   app.get("/health/ready", (_req, res) => {
@@ -242,6 +280,7 @@ export function createKouppiServer(opts?: {
   }
 
   io.on("connection", (socket) => {
+    guardSocket(socket);
     logServerEvent("socket_connect", { socketId: socket.id });
 
     function checkRateLimit(
@@ -284,46 +323,43 @@ export function createKouppiServer(opts?: {
     registerCareerHandlers(io, socket, defaultConfig);
     registerFriendHandlers(io, socket);
 
-    /**
-     * Helper to close a room and handle career game end if applicable.
-     * Call this instead of closeRoom() directly when a game ends.
-     */
+    /** Close a room, first saving its Career result or friends session. */
     function closeRoomWithCareerTracking(roomId: string) {
-      // Check if this is a career game that needs end processing
-      if (isCareerGame(roomId)) {
-        const room = getRoom(roomId);
-        if (room && room.state) {
-          // Extract player results from game state
-          const playerResults = room.state.players.map((player: any) => {
-            // Find original player to get userId
-            const roomPlayer = room.players.find((p: any) => p.id === player.id);
-            return {
-              odlayerId: player.id,
-              odlayerName: player.name,
-              userId: roomPlayer?.id || player.id,
-              finalBankroll: player.bankroll || 0,
-              chipsWon: (player.bankroll || 0) - (room.config?.startingBankroll || 100),
-              handsWon: player.handsWon || 0,
-              handsPlayed: player.handsPlayed || 0,
-            };
-          });
-          
-          // Process career game results
-          handleCareerGameEnd(roomId, playerResults, io);
-        }
-      } else if (!opts?.skipCareerDatabase) {
-        const room = getRoom(roomId);
-        if (room) {
-          try {
-            persistCasualFriendsSessionFromRoom(room);
-          } catch (error) {
-            console.error("[Casual] Failed to persist friends session:", error);
-          }
+      const room = getRoom(roomId);
+      if (room && isCareerRoom(room)) {
+        settleCareerMatch(roomId);
+      } else if (room && !opts?.skipCareerDatabase) {
+        try {
+          persistCasualFriendsSessionFromRoom(room);
+        } catch (error) {
+          console.error("[Casual] Failed to persist friends session:", error);
         }
       }
-      
-      // Actually close the room
       closeRoom(roomId);
+    }
+
+    /** Pay out a Career match. Called as soon as it has a result; later calls do nothing. */
+    function settleCareerMatch(roomId: string) {
+      const room = getRoom(roomId);
+      if (!room?.state || !room.career || room.career.settled) return;
+      room.career.settled = true;
+      const results = computeCareerResults(room);
+      handleCareerGameEnd(roomId, results, io);
+      const winner = results.find((r) => r.chipsWon > 0);
+      emitSystemMessage(
+        roomId,
+        winner
+          ? `Match over: ${getUserById(winner.userId)?.username ?? "Winner"} wins ${winner.chipsWon} chips`
+          : "Match over: a draw, no chips change hands"
+      );
+    }
+
+    /** Career opponents are equals, so host actions do not exist there. */
+    function refusedInCareer(room: NonNullable<ReturnType<typeof getRoom>>, cb?: (err: any) => void): boolean {
+      if (!isCareerRoom(room)) return false;
+      const err = { code: "not_allowed_in_career", message: "Not available in Career matches" };
+      cb ? cb(err) : socket.emit("error", err);
+      return true;
     }
 
     function emitRoomUpdate(roomId: string) {
@@ -339,6 +375,37 @@ export function createKouppiServer(opts?: {
       if (!payload) return;
       if (targetSocket) targetSocket.emit("state", payload);
       else io.to(roomId).emit("state", payload);
+
+      const reshuffles = payload.shoe.midRoundReshuffles;
+      if (reshuffles > (room.announcedReshuffles ?? 0)) emitSystemMessage(roomId, "Deck reshuffled");
+      room.announcedReshuffles = reshuffles;
+    }
+
+    /** Send this socket the clock or Stay/Leave prompt it missed while it was away. */
+    function replayTableStatus(roomId: string) {
+      const room = getRoom(roomId);
+      if (!room?.state) return;
+      if (room.decision?.active) {
+        socket.emit("sessionSummary", buildSessionSummary(room));
+        socket.emit("roundDecisionStart", buildDecisionPrompt(room.decision, room.players));
+        return;
+      }
+      const timerInfo = getTurnTimerInfo(roomId);
+      if (timerInfo && !room.state.awaitNext) {
+        socket.emit("turnTimer", { ...timerInfo, currentPlayerId: getCurrentPlayerId(roomId) });
+      }
+    }
+
+    function buildDecisionPrompt(
+      decision: NonNullable<NonNullable<ReturnType<typeof getRoom>>["decision"]>,
+      players: { id: string; name: string }[]
+    ) {
+      return {
+        deadlineTs: decision.deadlineTs,
+        remaining: Math.max(0, Math.ceil((decision.deadlineTs - Date.now()) / 1000)),
+        players: players.map((p) => ({ id: p.id, name: p.name })),
+        choices: decision.choices,
+      };
     }
 
     function emitSystemMessage(roomId: string, message: string) {
@@ -394,11 +461,18 @@ export function createKouppiServer(opts?: {
         );
       }
 
+      // The clock belonged to a turn that no longer exists.
+      if (room.state && !room.state.turn) {
+        clearTurnTimer(roomId);
+        clearTimerInterval(roomId);
+      }
+
       if (room.state && room.state.phase === "Round" && room.state.players.length <= 1) {
         try {
           if (room.state.players.length === 1) {
             const winner = room.state.players[0];
             winner.bankroll += room.state.round.pot;
+            recordCareerHandWon(room, winner.id);
             room.state.history.push(`${winner.name} wins the pot (${room.state.round.pot}) - all other players left`);
             room.state.round.pot = 0;
           }
@@ -417,6 +491,8 @@ export function createKouppiServer(opts?: {
           );
         }
       }
+
+      if (room.players.length < 2) settleCareerMatch(roomId);
 
       if (room.state?.phase === "RoundEnd" && !room.decision?.active) {
         scheduleRoundEndDecision(roomId);
@@ -437,31 +513,9 @@ export function createKouppiServer(opts?: {
         );
       }
 
-      const snap = snapshot(roomId);
-      if (snap) emitState(roomId);
+      emitState(roomId);
       io.to(roomId).emit("roomUpdate", buildRoomData(room));
       return false;
-    }
-
-    /**
-     * Update bankroll for all players in a career game after each action.
-     * This ensures real-time balance tracking for career mode.
-     */
-    function updateCareerBankrolls(roomId: string, room: any) {
-      if (!room.state || !room.state.players) return;
-      
-      import("@kouppi/database").then(({ updateBankroll }) => {
-        for (const player of room.state.players) {
-          try {
-            // Update bankroll in database
-            updateBankroll(player.id, player.bankroll || 0);
-          } catch (error) {
-            console.error(`[Career] Failed to update bankroll for ${player.id}:`, error);
-          }
-        }
-      }).catch(error => {
-        console.error("[Career] Failed to import database module:", error);
-      });
     }
 
     // createRoom with creator + config (ack)
@@ -471,7 +525,8 @@ export function createKouppiServer(opts?: {
         const data = CreateRoomPayload.parse(payload);
         const publicCode = data.code ? data.code.trim().toUpperCase() : undefined;
         const roomId = data.roomId?.trim() || publicCode || generateRoomCode();
-        if (getRoom(roomId)) {
+        if (roomId.toLowerCase().startsWith("career-")) throw new Error("Reserved room ID");
+        if (resolveRoomIdentifier(roomId) || (publicCode && resolveRoomIdentifier(publicCode))) {
           const err = { code: "room_exists", message: "Room exists" };
           cb ? cb(err) : socket.emit("error", err);
           return;
@@ -504,7 +559,7 @@ export function createKouppiServer(opts?: {
           !!opts?.skipCareerDatabase
         );
         if ("error" in creatorResolved) {
-          const err = { code: creatorResolved.error, message: creatorResolved.error };
+          const err = identityError(creatorResolved.error);
           cb ? cb(err) : socket.emit("error", err);
           return;
         }
@@ -519,14 +574,14 @@ export function createKouppiServer(opts?: {
           roomId,
           creator,
           cfg as any,
-          Math.floor(Math.random() * 1e9),
+          undefined,
           data.password,
           publicCode,
           { listedInLobby: data.listedInLobby, presetLabel: data.presetLabel }
         );
         socket.join(roomId);
         const room = getRoom(roomId)!;
-        const ackSnap = snapshot(roomId) ?? null;
+        const ackSnap = buildStatePayload(room) ?? null;
         const roomData = buildJoinAck(room, creator.id, "player");
         logServerEvent("room_created", { roomId, code: room.code, socketId: socket.id });
         if (data.authToken) {
@@ -561,6 +616,8 @@ export function createKouppiServer(opts?: {
           return;
         }
 
+        // Career seats are assigned when the match starts; see subscribeCareerRoom.
+        if (refusedInCareer(existingRoom, cb)) return;
         if (!verifyPrivateRoomAccess(existingRoom, data.password, cb)) return;
 
         const playerName = sanitizeDisplayName(data.player.name);
@@ -572,10 +629,12 @@ export function createKouppiServer(opts?: {
         const playerResolved = resolveJoinIdentity(
           { id: data.player.id, name: playerName, avatar: data.player.avatar },
           data.authToken,
-          !!opts?.skipCareerDatabase
+          !!opts?.skipCareerDatabase,
+          !!data.joinSessionToken &&
+            data.joinSessionToken === getPlayerJoinSessionToken(existingRoom.id, data.player.id)
         );
         if ("error" in playerResolved) {
-          const err = { code: playerResolved.error, message: playerResolved.error };
+          const err = identityError(playerResolved.error);
           cb ? cb(err) : socket.emit("error", err);
           return;
         }
@@ -609,13 +668,10 @@ export function createKouppiServer(opts?: {
         }
         socket.join(resolvedId!);
         const room = getRoom(resolvedId!)!;
-        const snap = snapshot(resolvedId!);
-        const ackSnap = snap ?? null;
+        const ackSnap = buildStatePayload(room) ?? null;
         const roomData = buildJoinAck(room, resolvedPlayer.id, "player");
         io.to(resolvedId!).emit("roomUpdate", buildRoomData(room));
-        if (snap) {
-          io.to(resolvedId!).emit("state", snap);
-        }
+        emitState(resolvedId!);
         emitSystemMessage(resolvedId!, `${resolvedPlayer.name} joined the room`);
         if (data.authToken) {
           const authPayload = verifyActiveAuthToken(data.authToken);
@@ -629,6 +685,7 @@ export function createKouppiServer(opts?: {
         }
         markRateLimit("joinRoom");
         cb ? cb(null, ackSnap, roomData) : socket.emit("state", ackSnap);
+        replayTableStatus(resolvedId!);
       } catch (e: any) {
         const err = { code: "bad_request", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -666,6 +723,7 @@ export function createKouppiServer(opts?: {
           return;
         }
         const room = getRoom(resolvedId)!;
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           cb?.({ code: "not_in_room", message: "Not in room" });
@@ -705,6 +763,7 @@ export function createKouppiServer(opts?: {
           return;
         }
         const room = getRoom(resolvedId)!;
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           cb?.({ code: "not_in_room", message: "Not in room" });
@@ -734,6 +793,7 @@ export function createKouppiServer(opts?: {
           return;
         }
         const room = getRoom(resolvedId)!;
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           cb?.({ code: "not_in_room", message: "Not in room" });
@@ -760,6 +820,7 @@ export function createKouppiServer(opts?: {
           return;
         }
         const room = getRoom(resolvedId)!;
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           cb?.({ code: "not_in_room", message: "Not in room" });
@@ -886,11 +947,11 @@ export function createKouppiServer(opts?: {
 
     // Subscribe to career room - player already added server-side during game start
     socket.on("subscribeCareerRoom", (
-      payload: { roomId: string; playerId: string; playerName: string; avatar?: any },
+      payload: { roomId: string; playerId?: string; authToken: string },
       cb?: (err: any|null, snapshot?: any, roomData?: any) => void
     ) => {
       try {
-        const { roomId, playerId, playerName, avatar } = payload;
+        const { roomId, authToken } = payload;
         
         // Check if room exists
         const room = getRoom(roomId);
@@ -901,14 +962,25 @@ export function createKouppiServer(opts?: {
         }
         
         // Verify this is a career game room
-        if (!isCareerGame(roomId)) {
+        if (!isCareerRoom(room)) {
           const err = { code: "not_career_room", message: "Not a career game room" };
           cb ? cb(err) : socket.emit("error", err);
           return;
         }
         
-        // Verify player is already in the room
-        const existingPlayer = room.players.find((p: any) => p.id === playerId);
+        // The seat belongs to the logged-in account, whatever ID the client sends.
+        const auth = opts?.skipCareerDatabase ? null : verifyActiveAuthToken(authToken);
+        if (!auth) {
+          const err = { code: "auth_required", message: "Your login has expired. Please sign in again." };
+          cb ? cb(err) : socket.emit("error", err);
+          return;
+        }
+        if (payload.playerId && payload.playerId !== auth.userId) {
+          const err = { code: "seat_mismatch", message: "That seat belongs to another account" };
+          cb ? cb(err) : socket.emit("error", err);
+          return;
+        }
+        const existingPlayer = room.players.find((p) => p.id === auth.userId);
         if (!existingPlayer) {
           const err = { code: "not_in_room", message: "Player not found in room" };
           cb ? cb(err) : socket.emit("error", err);
@@ -916,32 +988,20 @@ export function createKouppiServer(opts?: {
         }
         
         // Update the player's socket ID (they've reconnected with a new socket)
+        cancelDisconnectGrace(existingPlayer);
         existingPlayer.socketId = socket.id;
         
         // Join the socket room
         socket.join(roomId);
         
         // Get game state snapshot
-        const snap = snapshot(roomId);
-        const roomData = {
-          players: room.players.map((p: any) => ({ id: p.id, name: p.name, avatar: p.avatar })),
-          spectators: room.spectators?.map((s: any) => ({ id: s.id, name: s.name, avatar: s.avatar })) || [],
-          hostId: room.hostId,
-        };
+        const snap = buildStatePayload(room);
+        const roomData = buildRoomData(room);
+        io.to(roomId).emit("roomUpdate", roomData);
 
-        // Late subscribers (Career /room handoff) miss the initial turnTimer broadcast —
-        // replay the current timer so the HUD countdown appears immediately.
-        const timerInfo = getTurnTimerInfo(roomId);
-        if (timerInfo && room.state && !room.state.awaitNext) {
-          socket.emit("turnTimer", {
-            ...timerInfo,
-            currentPlayerId: getCurrentPlayerId(roomId),
-          });
-        }
-        
-        console.log(`[Career] Player ${playerName} (${playerId}) subscribed to room ${roomId}`);
-        
         cb ? cb(null, snap, roomData) : socket.emit("state", snap);
+        // Career players arrive after the first turnTimer broadcast.
+        replayTableStatus(roomId);
       } catch (e: any) {
         const err = { code: "bad_request", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -974,16 +1034,13 @@ export function createKouppiServer(opts?: {
         const i = ClientIntent.parse(intent) as any;
         const playerId = sessionPlayer.id;
 
-        // If this is a player action (not a system action), reset their AFK count
-        const playerActions = ["pass", "bet", "kouppi", "shistri"];
-        if (playerActions.includes(i.type)) {
-          resetAfkCount(resolvedId, playerId);
-          clearTurnTimer(resolvedId);
-          clearTimerInterval(resolvedId);
-          clearFlowTimer(resolvedId);
-        }
-
+        // Throws when the move is not allowed, leaving every timer as it was.
         handleClientIntent(resolvedId, playerId, i);
+        resetAfkCount(resolvedId, playerId);
+        clearTurnTimer(resolvedId);
+        clearTimerInterval(resolvedId);
+        clearFlowTimer(resolvedId);
+
         const afterIntent = getRoom(resolvedId);
         if (afterIntent) trackSessionPot(afterIntent);
         emitState(resolvedId);
@@ -992,11 +1049,7 @@ export function createKouppiServer(opts?: {
         markRateLimit("intent");
         cb ? cb(null, ackState) : (ackState ? socket.emit("state", ackState) : undefined);
         
-        // For career games, update bankroll in database after each action
         const r = getRoom(resolvedId);
-        if (r && r.state && isCareerGame(resolvedId)) {
-          updateCareerBankrolls(resolvedId, r);
-        }
         
         // Handle game flow
         if (!r || !r.state) return;
@@ -1051,6 +1104,7 @@ export function createKouppiServer(opts?: {
           return;
         }
         const room = getRoom(resolvedId)!;
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           cb?.({ code: "not_in_room", message: "Not in room" });
@@ -1083,12 +1137,14 @@ export function createKouppiServer(opts?: {
         if (!resolvedId) throw new Error("room_not_found");
         const room = getRoom(resolvedId);
         if (!room) throw new Error("room_not_found");
+        if (refusedInCareer(room, cb)) return;
 
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) throw new Error("not_in_room");
         if (room.hostId !== sessionPlayer.id) throw new Error("not_host");
         if (!room.state || room.state.phase !== "RoundEnd") throw new Error("game_not_ended");
         if (room.decision?.active) throw new Error("decision_in_progress");
+        if (room.state.players.length < 2) throw new Error("not_enough_players");
         
         // Start new round
         room.state = applySystemIntent(resolvedId, { type: "nextRound" }).state;
@@ -1098,12 +1154,8 @@ export function createKouppiServer(opts?: {
         // Reset all AFK counts
         room.players.forEach(p => p.afkCount = 0);
         
-        const snap = snapshot(resolvedId);
-        io.to(resolvedId).emit("state", snap);
-        
-        // Timer handled by startEligibleTurn
-        
-        cb ? cb(null, snap) : undefined;
+        // State broadcast and timer are handled by startEligibleTurn
+        cb ? cb(null, buildStatePayload(room)) : undefined;
       } catch (e: any) {
         const err = { code: "error", message: e.message };
         cb ? cb(err) : socket.emit("error", err);
@@ -1127,6 +1179,7 @@ export function createKouppiServer(opts?: {
           return;
         }
 
+        if (refusedInCareer(room, cb)) return;
         const sessionPlayer = findPlayerBySocket(room, socket.id);
         if (!sessionPlayer) {
           const err = { code: "not_in_room", message: "Not a player in this room" };
@@ -1150,7 +1203,7 @@ export function createKouppiServer(opts?: {
         const ackState = updated ? buildStatePayload(updated) : undefined;
         cb ? cb(null, ackState) : (ackState ? socket.emit("state", ackState) : undefined);
       } catch (e: any) {
-        const code = e?.message === "not_host" ? "not_host" : e?.message === "not_enough_players" ? "not_enough_players" : e?.message === "not_all_ready" ? "not_all_ready" : "bad_request";
+        const code = e?.message === "not_host" ? "not_host" : e?.message === "not_enough_players" ? "not_enough_players" : e?.message === "not_all_ready" ? "not_all_ready" : e?.message === "game_in_progress" ? "game_in_progress" : "bad_request";
         const err = { code, message: e?.message || String(e) };
         cb ? cb(err) : socket.emit("error", err);
       }
@@ -1175,7 +1228,7 @@ export function createKouppiServer(opts?: {
         return;
       }
       startTurnTimer(roomId, () => {
-        handleTurnTimeout(roomId);
+        runSafely("turn_timeout", () => handleTurnTimeout(roomId));
       });
       
       // Send periodic timer updates
@@ -1209,7 +1262,7 @@ export function createKouppiServer(opts?: {
       if (!room) return;
       room.flowTimer = setTimeout(() => {
         room.flowTimer = undefined;
-        fn();
+        runSafely("flow_step", fn);
       }, delayMs);
     }
 
@@ -1295,7 +1348,7 @@ export function createKouppiServer(opts?: {
     // Handle turn timeout (player AFK)
     function handleTurnTimeout(roomId: string) {
       const room = getRoom(roomId);
-      if (!room || !room.state) return;
+      if (!room || !room.state || room.state.phase !== "Round") return;
       
       const currentPlayerId = getCurrentPlayerId(roomId);
       if (!currentPlayerId) return;
@@ -1317,16 +1370,14 @@ export function createKouppiServer(opts?: {
       if (shouldKickForAfk(roomId, currentPlayerId)) {
         leaveRoom(roomId, currentPlayerId);
         io.to(roomId).emit("playerKicked", { playerId: currentPlayerId, reason: "afk" });
-        if (finalizePlayerRemoval(roomId, currentPlayerId)) {
-          return;
-        }
+        // Also starts the next player's turn, so there is nothing left to pass here.
+        finalizePlayerRemoval(roomId, currentPlayerId);
+        return;
       }
       
-      // Auto-pass for the timed-out player (if still in game)
+      // Auto-pass for the timed-out player
       try {
-        const roomAfterKick = getRoom(roomId);
-        if (!roomAfterKick?.state) return;
-        if (roomAfterKick.state.turn?.upcards) {
+        if (room.state.turn?.upcards) {
           applySystemIntent(roomId, { type: "pass" });
         }
         applySystemIntent(roomId, { type: "nextPlayer" });
@@ -1380,6 +1431,7 @@ export function createKouppiServer(opts?: {
         return;
       }
       if (roomAfterDemote.players.length < 2) {
+        settleCareerMatch(roomId);
         io.to(roomId).emit("roundDecisionEnd", { started: false, reason: "not_enough_players" });
         io.to(roomId).emit("sessionSummary", buildSessionSummary(roomAfterDemote));
         return;
@@ -1401,11 +1453,10 @@ export function createKouppiServer(opts?: {
       io.to(roomId).emit("sessionSummary", summary);
 
       // Broadcast start of decision phase
-      io.to(roomId).emit("roundDecisionStart", {
-        deadlineTs: deadline,
-        players: roomAfterDemote.players.map(p => ({ id: p.id, name: p.name })),
-        choices,
-      });
+      io.to(roomId).emit(
+        "roundDecisionStart",
+        buildDecisionPrompt(roomAfterDemote.decision, roomAfterDemote.players)
+      );
 
       // Periodic updates
       roomAfterDemote.decision.interval = setInterval(() => {
@@ -1426,7 +1477,7 @@ export function createKouppiServer(opts?: {
 
       // Deadline resolution
       roomAfterDemote.decision.timer = setTimeout(() => {
-        resolveDecisionPhase(roomId);
+        runSafely("decision_timeout", () => resolveDecisionPhase(roomId));
       }, DECISION_TIMEOUT_SEC * 1000);
     }
 
@@ -1529,8 +1580,7 @@ export function createKouppiServer(opts?: {
           applySystemIntent(roomId, { type: "nextRound" });
           applySystemIntent(roomId, { type: "ante" });
           startEligibleTurn(roomId);
-          const snap = snapshot(roomId);
-          io.to(roomId).emit("state", snap);
+          emitState(roomId);
           io.to(roomId).emit("roundDecisionEnd", { started: true });
         }
       } catch (e) {
@@ -1613,23 +1663,25 @@ export function createKouppiServer(opts?: {
           return;
         }
 
-        if (isPlayerBanned(room, spectator.id)) {
-          const err = { code: "player_banned", message: "You are banned from this room" };
-          cb ? cb(err) : socket.emit("error", err);
-          return;
-        }
-
         const spectatorResolved = resolveJoinIdentity(
           { id: spectator.id, name: spectatorName, avatar: spectator.avatar },
           data.authToken,
-          !!opts?.skipCareerDatabase
+          !!opts?.skipCareerDatabase,
+          !!data.joinSessionToken &&
+            data.joinSessionToken === getSpectatorJoinSessionToken(room.id, spectator.id)
         );
         if ("error" in spectatorResolved) {
-          const err = { code: spectatorResolved.error, message: spectatorResolved.error };
+          const err = identityError(spectatorResolved.error);
           cb ? cb(err) : socket.emit("error", err);
           return;
         }
         const resolvedSpectator = spectatorResolved.identity;
+
+        if (isPlayerBanned(room, spectator.id) || isPlayerBanned(room, resolvedSpectator.id)) {
+          const err = { code: "player_banned", message: "You are banned from this room" };
+          cb ? cb(err) : socket.emit("error", err);
+          return;
+        }
         
         // Check if spectators are allowed
         if (!room.config.spectatorsAllowed) {
@@ -1673,6 +1725,7 @@ export function createKouppiServer(opts?: {
         const ackState = buildStatePayload(room);
         markRateLimit("joinAsSpectator");
         cb ? cb(null, ackState, roomData) : (ackState ? socket.emit("state", ackState) : undefined);
+        replayTableStatus(resolvedId!);
       } catch (e: any) {
         console.error("joinAsSpectator error", e);
         const err = { code: "error", message: e.message };
@@ -1712,17 +1765,15 @@ export function createKouppiServer(opts?: {
     // Handle disconnect
     socket.on("disconnect", () => {
       clearRateLimitsForSocket(socket.id);
-      // Find any rooms this socket is in and remove them
-      const allRooms = roomsInfo();
-      for (const roomInfo of allRooms) {
-        const room = getRoom(roomInfo.id);
+      // Every room, not only those listed in the lobby: password rooms and Career games are unlisted.
+      for (const rid of getRoomStore().keys()) {
+        const room = getRoom(rid);
         if (!room) continue;
         
         // Check if this is a spectator disconnecting
         const spectatorIndex = room.spectators?.findIndex((s: any) => s.socketId === socket.id) ?? -1;
         if (spectatorIndex >= 0) {
           const spectator = room.spectators![spectatorIndex];
-          const rid = roomInfo.id;
           const spectatorId = spectator.id;
           beginSpectatorDisconnectGrace(room, spectatorId, RECONNECT_GRACE_MS, () => {
             removeSpectator(room, spectatorId);
@@ -1735,11 +1786,12 @@ export function createKouppiServer(opts?: {
         
         const player = room.players.find((p: any) => p.socketId === socket.id);
         if (player) {
-          const rid = roomInfo.id;
           const playerId = player.id;
           beginDisconnectGrace(room, playerId, RECONNECT_GRACE_MS, () => {
-            leaveRoom(rid, playerId);
-            finalizePlayerRemoval(rid, playerId);
+            runSafely("disconnect_grace", () => {
+              leaveRoom(rid, playerId);
+              finalizePlayerRemoval(rid, playerId);
+            });
           });
           emitRoomUpdate(rid);
           startGraceTickBroadcast(room, () => emitRoomUpdate(rid));
@@ -2049,7 +2101,7 @@ export function createKouppiServer(opts?: {
     });
 
     // Lobby listing
-    socket.on("listRooms", async (cb?: (err: any|null, rooms?: any[]) => void) => {
+    socket.on("listRooms", async (_payload: unknown, cb?: (err: any|null, rooms?: any[]) => void) => {
       try {
         const list = await roomsInfoAsync();
         cb ? cb(null, list) : socket.emit("rooms", list);

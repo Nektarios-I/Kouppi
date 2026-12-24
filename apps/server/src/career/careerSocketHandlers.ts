@@ -54,7 +54,6 @@ function careerPlayerCosmetics(userId: string) {
   }
 }
 import { verifyActiveAuthToken } from "../auth/verifyActiveAuth.js";
-import { createRoomWithCreator, snapshot, getRoom, closeRoom, startRoom } from "../rooms.js";
 import type { TableConfig } from "@kouppi/game-core";
 
 // Store socket -> userId mapping for authenticated sockets
@@ -198,7 +197,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
       }
 
       // Check if already in a room
-      const currentRoom = getRoomBySocket(socket.id);
+      const currentRoom = getRoomBySocket(socket.id) ?? getCareerRoomByUserId(user.id);
       if (currentRoom) {
         const err = { code: "already_in_room", message: "Already in a room" };
         cb ? cb(err) : socket.emit("career:error", err);

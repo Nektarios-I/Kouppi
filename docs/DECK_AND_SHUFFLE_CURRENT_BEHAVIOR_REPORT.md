@@ -1,5 +1,7 @@
 # KOUPPI Current Deck and Shuffle Behavior Report
 
+> **Historical.** This describes the engine before deck options were added. Today: used cards are reshuffled mid-round when the shoe runs out, online games shuffle from `node:crypto` with no seed, and clients receive only the remaining card count (`toPublicState`). See DECK_CONFIGURATION_SPEC.md.
+
 ## Scope and method
 
 This report is based on direct code inspection across `packages/game-core`, `apps/server`, `packages/protocol`, `apps/web`, and current tests. It documents **current behavior only** (pre-implementation for new deck options).

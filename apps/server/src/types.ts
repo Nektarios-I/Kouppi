@@ -71,7 +71,10 @@ export type Room = {
   id: string;
   /** Short public code for invites (6 chars, case-insensitive lookup) */
   code: string;
-  seed: number;
+  /** Set only by tests; live rooms shuffle from a secure random source. */
+  seed?: number;
+  /** Mid-round reshuffles already announced to the table */
+  announcedReshuffles?: number;
   config: TableConfig;
   maxPlayers: number;
   players: PlayerSession[];
@@ -121,4 +124,12 @@ export type Room = {
   };
   /** Career Mode metadata (only present for career games) */
   metadata?: CareerMetadata;
+  /** Career match bookkeeping, settled against the accounts once when the match ends */
+  career?: {
+    /** Final stacks of players who already left */
+    stacks: Record<string, number>;
+    /** Rounds each player won by taking the last of the pot */
+    handsWon: Record<string, number>;
+    settled: boolean;
+  };
 };
