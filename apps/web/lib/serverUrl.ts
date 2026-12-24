@@ -178,6 +178,11 @@ export function formatAuthNetworkError(diagnostic?: string | null): string {
   return AUTH_NETWORK_USER_MESSAGE;
 }
 
+/** Null when the server is only slow or asleep: the status banner already says so. */
+export function connectionProblem(message: string | undefined): string | null {
+  return resolveServerUrl().diagnostic ? formatConnectionError(message) : null;
+}
+
 export function formatConnectionError(message: string | undefined, resolved?: ResolvedServerUrl): string {
   const info = resolved ?? resolveServerUrl();
   if (info.diagnostic) {

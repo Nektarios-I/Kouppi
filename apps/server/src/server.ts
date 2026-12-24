@@ -18,7 +18,22 @@ const corsOrigin = parseCorsOrigins(process.env.CORS_ORIGIN);
 async function start() {
   await initRedisServices();
 
-  const { httpServer, io } = createKouppiServer({ corsOrigin });
+  const { httpServer, io, shutdown } = createKouppiServer({ corsOrigin });
+
+  // Render sends SIGTERM and allows 30 seconds before it stops the program.
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => {
+      console.log(`[Server] ${signal}: saving and stopping`);
+      setTimeout(() => process.exit(1), 28_000).unref();
+      shutdown({ graceMs: 10_000 }).then(
+        () => process.exit(0),
+        (error) => {
+          console.error("[Server] Shutdown failed:", error);
+          process.exit(1);
+        }
+      );
+    });
+  }
   const port = process.env.PORT ? Number(process.env.PORT) : 4000;
 
   await attachRedisAdapterIfConfigured(io);

@@ -7,6 +7,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      libsql: # the same server software that Turso runs
+        image: ghcr.io/tursodatabase/libsql-server:v0.24.32
+        ports: ['8080:8080']
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,4 +27,8 @@ jobs:
             exit 1
           fi
       - run: pnpm -w test
+      - name: Test permanent storage against a real libsql server
+        run: pnpm --filter @kouppi/database exec vitest run src/__tests__/cloud.test.ts
+        env:
+          TEST_LIBSQL_URL: http://127.0.0.1:8080
       - run: pnpm -w build

@@ -28,6 +28,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   auth_required: "Your login has expired. Please sign in again.",
   not_allowed_in_career: "Not available in Career matches.",
   invalid_auth_token: "Your login session expired. Sign in again and retry.",
+  database_unavailable: "Accounts are not available right now. Please try again in a moment.",
+  server_restarting: "The server is restarting for an update. Please try again in about a minute.",
   join_failed: "Could not join the room.",
   create_failed: "Could not create the room.",
   bad_request: "Something went wrong. Please try again.",

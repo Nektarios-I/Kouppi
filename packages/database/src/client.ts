@@ -9,6 +9,7 @@ import path from "path";
 import fs from "fs";
 
 let db: Database.Database | null = null;
+let paused = false;
 
 /**
  * Initialize and return the database connection
@@ -30,13 +31,40 @@ export function getDatabase(dbPath?: string): Database.Database {
   // Enable WAL mode for better concurrent performance
   db.pragma("journal_mode = WAL");
   
-  // Initialize schema
-  db.exec(SCHEMA_SQL);
-  runMigrations(db);
+  createSchema(db);
   
   console.log(`[Database] Connected to ${finalPath}`);
   
   return db;
+}
+
+function createSchema(target: Database.Database): void {
+  target.exec(SCHEMA_SQL);
+  runMigrations(target);
+}
+
+/** An empty database with the current schema, held in memory. Used for the cloud copy. */
+export function openMemoryDatabase(): Database.Database {
+  const memory = new Database(":memory:");
+  createSchema(memory);
+  return memory;
+}
+
+/** Make this the database the game uses. */
+export function setDatabase(next: Database.Database): void {
+  closeDatabase();
+  paused = false;
+  db = next;
+}
+
+/** Stop accepting account actions while the permanent copy cannot be reached. */
+export function setDatabasePaused(value: boolean): void {
+  paused = value;
+}
+
+/** Whether logins and other account actions can be accepted now. */
+export function isDatabaseReady(): boolean {
+  return db !== null && !paused;
 }
 
 /**
@@ -59,6 +87,7 @@ export function closeDatabase(): void {
   if (db) {
     db.close();
     db = null;
+    paused = false;
     console.log("[Database] Connection closed");
   }
 }

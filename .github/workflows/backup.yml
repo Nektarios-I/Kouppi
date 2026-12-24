@@ -1,0 +1,50 @@
+name: Backup
+# Daily encrypted copy of the player database. See docs/HOSTING.md.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check that the secrets are set
+        id: ready
+        run: |
+          if [ -n "$TURSO_DATABASE_URL" ] && [ -n "$TURSO_AUTH_TOKEN" ] && [ -n "$BACKUP_PASSPHRASE" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No backup was made: add the three secrets described in docs/HOSTING.md"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.yes
+      - uses: pnpm/action-setup@v4
+        if: steps.ready.outputs.yes
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.yes
+        with:
+          node-version: 20
+          cache: pnpm
+      - if: steps.ready.outputs.yes
+        run: pnpm install --frozen-lockfile && pnpm exec turbo build --filter=@kouppi/database
+      - name: Back up, then restore the copy into a temporary database
+        if: steps.ready.outputs.yes
+        run: |
+          node packages/database/dist/backupCli.js backup kouppi-backup.enc
+          node packages/database/dist/backupCli.js test kouppi-backup.enc
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.yes
+        with:
+          name: kouppi-backup
+          path: kouppi-backup.enc
+          retention-days: 90
+          if-no-files-found: error

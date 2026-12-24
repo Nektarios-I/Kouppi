@@ -1,5 +1,7 @@
 # Render Free Web Service — Deployment Preparation
 
+> Permanent data, regions and setup steps are now in [HOSTING.md](HOSTING.md). The parts below about `/tmp/kouppi.db` and Ohio are out of date.
+
 **Date:** 2026-07-17  
 **Scope:** Prepare `apps/server` for a **Render Free** Web Service (demo/dev). Frontend remains on Vercel.
 

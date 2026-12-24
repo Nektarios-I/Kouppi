@@ -1,5 +1,7 @@
 # Game server deployment (apps/server)
 
+> For the free setup with permanent data, follow [HOSTING.md](HOSTING.md).
+
 The Socket.IO game server **cannot run on Vercel**. Deploy it to a persistent Node host, then point the Vercel frontend at it with `NEXT_PUBLIC_SERVER_URL`.
 
 See also: [DEPLOYMENT_AND_WEBSOCKET_DIAGNOSIS.md](./DEPLOYMENT_AND_WEBSOCKET_DIAGNOSIS.md)
