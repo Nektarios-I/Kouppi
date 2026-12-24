@@ -1,5 +1,7 @@
 # KOUPPI Database Access Guide
 
+> In production the player data is now in Turso, with encrypted daily backups: see [HOSTING.md](HOSTING.md). The file-based steps below apply to local development.
+
 Practical guide for inspecting and safely editing the SQLite database used by `@kouppi/database` / `apps/server`.
 
 Companion: [`DATABASE_AND_INFRA_AUDIT.md`](./DATABASE_AND_INFRA_AUDIT.md).

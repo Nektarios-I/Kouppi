@@ -1,5 +1,7 @@
 # KOUPPI Database & Infrastructure Audit
 
+> Historical audit. The data-loss problem it describes is solved by [HOSTING.md](HOSTING.md).
+
 **Audit date:** 2026-07-19  
 **Scope:** Repository `kouppi/` (monorepo root). Conclusions are derived from code, configs, docs, and scripts in this repo only.  
 **No load benchmarks exist in the repository.** Capacity numbers below are conservative architecture-based estimates, not measured results.

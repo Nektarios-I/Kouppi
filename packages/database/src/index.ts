@@ -8,7 +8,8 @@
  */
 
 // Database client
-export { getDatabase, closeDatabase, getRawDb } from "./client.js";
+export { getDatabase, closeDatabase, getRawDb, isDatabaseReady } from "./client.js";
+export { connectCloud, startCloudDatabase, type CloudDatabase, type CloudDatabaseOptions, type LostReason } from "./cloud.js";
 
 // Schema and arenas
 export { ARENAS, getArenaForTrophies, getTrophyFloor, type Arena } from "./schema.js";
@@ -133,3 +134,4 @@ export {
   calculateMultiplayerTrophyChange,
   type MatchResult,
 } from "./rating.js";
+export { backupCloud, checkBackup, restoreBackup } from "./backup.js";

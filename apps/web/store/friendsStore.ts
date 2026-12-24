@@ -76,7 +76,7 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
 
     socket = io(getServerUrl(), { transports: ["websocket", "polling"], autoConnect: true });
 
-    socket.on("connect", () => {
+    const authenticate = () => {
       socket?.emit("friends:auth", { token }, (err: unknown, data?: unknown) => {
         const parsed = parseSocketAck<{
           friends: FriendProfile[];
@@ -93,6 +93,9 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
             });
             return;
           }
+          if (parsed.code === "database_unavailable") {
+            setTimeout(() => socket?.connected && authenticate(), 3000);
+          }
           set({
             connected: false,
             error: parsed.error || "Friends auth failed",
@@ -106,7 +109,10 @@ export const useFriendsStore = create<FriendsState>((set, get) => ({
           error: null,
         });
       });
+    };
 
+    socket.on("connect", () => {
+      authenticate();
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       heartbeatTimer = setInterval(() => {
         socket?.emit("friends:heartbeat");

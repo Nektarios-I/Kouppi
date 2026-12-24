@@ -1,7 +1,8 @@
 "use client";
 import { create } from "zustand";
 import { io, Socket } from "socket.io-client";
-import { formatConnectionError, getServerUrl } from "@/lib/serverUrl";
+import { checkServer, serverIsRestarting } from "@/store/serverStatusStore";
+import { connectionProblem, getServerUrl } from "@/lib/serverUrl";
 import type { PublicGameState } from "@kouppi/game-core";
 import { SHISTRI_DEFAULT_MIN_CHIP, SHISTRI_DEFAULT_PERCENT } from "@kouppi/game-core";
 import { formatSocketError } from "@/lib/errorMessages";
@@ -293,7 +294,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     const s = io(serverUrl, {
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 10,
+      reconnectionAttempts: Infinity, // a sleeping server needs about a minute
       reconnectionDelay: 500,
       // Match Career lobby: allow polling fallback (websocket-only breaks some hosts / proxies).
       transports: ["websocket", "polling"],
@@ -452,6 +453,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         empty: "Room closed — no players left",
         host_left: "The host has left the room",
         host_closed: "The host closed the room",
+        server_restarting: "The server is restarting, so this match was stopped. No chips changed hands.",
         no_eligible_players: "Room closed — no eligible players remain",
       };
       set({
@@ -600,6 +602,10 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       }, 3000);
     });
     
+    s.on("serverNotice", (notice: { code: string }) => {
+      if (notice?.code === "server_restarting") serverIsRestarting();
+    });
+
     s.on("error", (err: any) => {
       console.warn("server error", err);
       set({ lastError: formatSocketError(err?.code, err?.message) });
@@ -609,8 +615,9 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       console.error("connect error", err?.message || err);
       set({
         connectionStatus: "disconnected",
-        lastError: formatConnectionError(err?.message),
+        lastError: connectionProblem(err?.message),
       });
+      checkServer();
     });
   },
 

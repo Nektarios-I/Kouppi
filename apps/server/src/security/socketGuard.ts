@@ -32,7 +32,11 @@ function errorChannel(event: string): string {
  *  - gets `ack` only when the client really sent a function,
  *  - cannot stop the process, whether it throws or rejects.
  */
-export function guardSocket(socket: Socket): void {
+export function guardSocket(
+  socket: Socket,
+  /** Return an error to turn the event away before its handler runs. */
+  refuse: (event: string) => { code: string; message: string } | null = () => null
+): void {
   const register = socket.on.bind(socket) as (event: string, fn: (...args: any[]) => void) => Socket;
 
   socket.on = ((event: string, handler: (...args: any[]) => unknown) => {
@@ -54,6 +58,11 @@ export function guardSocket(socket: Socket): void {
       const parsed = schema.safeParse(sent ?? {});
       if (!parsed.success) {
         fail({ code: "bad_request", message: "Invalid request" });
+        return;
+      }
+      const refusal = refuse(event);
+      if (refusal) {
+        fail(refusal);
         return;
       }
       runSafely(event, async () => {

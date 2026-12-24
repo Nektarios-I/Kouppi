@@ -3,6 +3,7 @@
  */
 
 import { create } from "zustand";
+import { noticeSlowReply } from "@/store/serverStatusStore";
 import { persist } from "zustand/middleware";
 import {
   formatAuthNetworkError,
@@ -81,11 +82,13 @@ async function postAuth(
 
   let response: Response;
   try {
-    response = await fetch(`${base.url}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    response = await noticeSlowReply(
+      fetch(`${base.url}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+    );
   } catch {
     warnAuthDiagnostic(action, `Network failure contacting ${base.url}${path}`);
     return { success: false, error: formatAuthNetworkError("Connection or CORS failure") };

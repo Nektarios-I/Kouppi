@@ -4,7 +4,8 @@
 
 import { create } from "zustand";
 import { io, Socket } from "socket.io-client";
-import { formatConnectionError, getServerUrl, resolveServerUrl } from "@/lib/serverUrl";
+import { checkServer, serverIsRestarting } from "@/store/serverStatusStore";
+import { connectionProblem, formatConnectionError, getServerUrl, resolveServerUrl } from "@/lib/serverUrl";
 import { isAuthFailureCode, parseSocketAck } from "@/lib/socketAck";
 import { useAuthStore } from "./authStore";
 
@@ -263,12 +264,16 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
       transports: ["websocket", "polling"],
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 20,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 500,
       reconnectionDelayMax: 5000,
     });
 
-    newSocket.on("connect", () => {
+    newSocket.on("serverNotice", (notice: { code: string }) => {
+      if (notice?.code === "server_restarting") serverIsRestarting();
+    });
+
+    const authenticate = () => {
       const authToken = get().authToken || token;
       set({ isConnected: true, isConnecting: false });
       newSocket.emit("career:auth", { token: authToken }, (err: unknown, data?: unknown) => {
@@ -280,6 +285,10 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
         }>(err, data);
         if (!parsed.ok) {
           clearAuthIfNeeded(parsed.code, parsed.error);
+          if (parsed.code === "database_unavailable") {
+            checkServer();
+            setTimeout(() => newSocket.connected && authenticate(), 3000);
+          }
           set({
             error: parsed.error || "Career authentication failed",
             isAuthenticated: false,
@@ -301,7 +310,8 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
         });
         void get().fetchTiers(authToken);
       });
-    });
+    };
+    newSocket.on("connect", authenticate);
 
     newSocket.on("disconnect", () => {
       // Keep currentRoom like multiplayer — server holds the seat through reconnect grace.
@@ -310,7 +320,8 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     });
 
     newSocket.on("connect_error", (err) => {
-      set({ isConnecting: false, error: formatConnectionError(err?.message) });
+      set({ isConnecting: false, error: connectionProblem(err?.message) });
+      checkServer();
     });
 
     newSocket.on("career:roomUpdate", (data: CareerRoomState) => {

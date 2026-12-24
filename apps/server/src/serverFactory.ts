@@ -27,7 +27,10 @@ import {
 import { applyAction } from "@kouppi/game-core";
 
 // Career Mode imports
-import { getDatabase, cleanupExpiredSessions } from "@kouppi/database";
+import {
+  closeDatabase, connectCloud, getDatabase, cleanupExpiredSessions, isDatabaseReady, startCloudDatabase,
+  type CloudDatabase, type CloudDatabaseOptions,
+} from "@kouppi/database";
 import { authRoutes } from "./auth/index.js";
 import profileRoutes, { leaderboardRouter, matchesRouter } from "./career/profileRoutes.js";
 import careerHttpRoutes from "./career/careerHttpRoutes.js";
@@ -38,7 +41,7 @@ import { persistCasualFriendsSessionFromRoom } from "./casual/persistCasualSessi
 import { registerCareerHandlers } from "./career/careerSocketHandlers.js";
 import { registerFriendHandlers, updateAndBroadcastPresence } from "./friends/friendSocketHandlers.js";
 import { computeCareerResults } from "./career/careerResults.js";
-import { handleCareerGameEnd, handleMatchFound, startCareerStaleRoomCleanup, stopCareerStaleRoomCleanup, getRoomBySocket, buildCareerRoomUpdatePayload } from "./career/careerRoomManager.js";
+import { cancelCareerGame, handleCareerGameEnd, handleMatchFound, startCareerStaleRoomCleanup, stopCareerStaleRoomCleanup, getRoomBySocket, buildCareerRoomUpdatePayload } from "./career/careerRoomManager.js";
 import { setCareerGameKickoff } from "./career/careerGameKickoff.js";
 import {
   setOnMatchFound,
@@ -57,6 +60,20 @@ import { getUserById, getPublicPlayerCosmetics } from "@kouppi/database";
 import type { AvatarConfig, PlayerCosmetics } from "./types.js";
 import { AUTO_TABLE_DECK_POLICY } from "./config/deckRules.js";
 const SERVER_ALLOWED_DECK_COUNTS = [1, 3, 5, 7, 9] as const;
+
+const RESTARTING = {
+  code: "server_restarting",
+  message: "The server is restarting for an update. New games can start again in about a minute.",
+};
+const DATABASE_UNAVAILABLE = {
+  code: "database_unavailable",
+  message: "Accounts are not available right now. Please try again in a moment.",
+};
+const STARTS_A_GAME = new Set([
+  "createRoom", "startRoom", "playAgain", "newRound",
+  "career:joinAnte", "career:createWaitingRoom", "career:joinWaitingRoom", "career:setReady",
+]);
+const NEEDS_ACCOUNT = /^(career:|friends:(?!heartbeat)|subscribeCareerRoom$)/;
 
 function loadPublicCosmetics(userId: string, skipCareerDatabase: boolean): PlayerCosmetics | undefined {
   if (skipCareerDatabase) return undefined;
@@ -149,27 +166,51 @@ export function createKouppiServer(opts?: {
   skipCareerDatabase?: boolean;
   /** Force websocket-only transport (defaults to true when NODE_ENV=production). */
   websocketOnly?: boolean;
+  /** Permanent storage; by default Turso when TURSO_DATABASE_URL is set, else a local file. */
+  cloud?: CloudDatabaseOptions;
 }) {
-  let careerDatabaseReady = !!opts?.skipCareerDatabase;
+  const usesDatabase = !opts?.skipCareerDatabase;
+  let cloud: CloudDatabase | null = null;
+  let shuttingDown = false;
+  let handedOver = false;
+  /** Another server is taking over, or this one is stopping: start nothing new. */
+  const isClosing = () => shuttingDown || (handedOver && !isDatabaseReady());
   /** True only when SQLite was actually initialized (not skipped for unit tests). */
   let careerDbInitialized = false;
+  let sessionCleanup: ReturnType<typeof setInterval> | undefined;
   // Initialize database for Career Mode
   if (!opts?.skipCareerDatabase) {
     try {
-      getDatabase();
-      careerDatabaseReady = true;
+      const cloudUrl = process.env.TURSO_DATABASE_URL?.trim();
+      const cloudOptions =
+        opts?.cloud ?? (cloudUrl ? { client: connectCloud(cloudUrl, process.env.TURSO_AUTH_TOKEN?.trim()) } : null);
+      if (cloudOptions) {
+        cloud = startCloudDatabase({
+          ...cloudOptions,
+          onLost: () => {
+            handedOver = true;
+            stopCareerMatches();
+            io.emit("serverNotice", RESTARTING);
+          },
+        });
+      } else {
+        getDatabase();
+        if (process.env.NODE_ENV === "production") {
+          console.warn("[Database] TURSO_DATABASE_URL is not set: accounts are lost when this server restarts");
+        }
+      }
       careerDbInitialized = true;
       console.log("[Career Mode] Database initialized");
 
       // Cleanup expired sessions periodically (every hour)
-      setInterval(() => {
+      sessionCleanup = setInterval(() => {
+        if (!isDatabaseReady()) return;
         const cleaned = cleanupExpiredSessions();
         if (cleaned > 0) {
           console.log(`[Career Mode] Cleaned ${cleaned} expired session(s)`);
         }
       }, 60 * 60 * 1000);
     } catch (error) {
-      careerDatabaseReady = false;
       careerDbInitialized = false;
       console.error("[Career Mode] Failed to initialize database:", error);
       // Continue without Career Mode if DB fails
@@ -196,6 +237,13 @@ export function createKouppiServer(opts?: {
       rooms: roomsInfo().length,
       ts: new Date().toISOString(),
     });
+  });
+
+  app.use("/api", (_req, res, next) => {
+    if (!usesDatabase || isDatabaseReady()) return next();
+    const { code, message } = isClosing() ? RESTARTING : DATABASE_UNAVAILABLE;
+    res.setHeader("Retry-After", "5");
+    res.status(503).json({ success: false, error: message, code });
   });
 
   // Career Mode API routes
@@ -233,7 +281,8 @@ export function createKouppiServer(opts?: {
       connections: io.engine.clientsCount,
       transport: websocketOnly ? "websocket" : "websocket,polling",
       redis: !!process.env.REDIS_URL,
-      database: careerDatabaseReady,
+      database: !usesDatabase || isDatabaseReady(),
+      storage: cloud ? "cloud" : "local",
       ts: new Date().toISOString(),
     });
   });
@@ -280,7 +329,11 @@ export function createKouppiServer(opts?: {
   }
 
   io.on("connection", (socket) => {
-    guardSocket(socket);
+    guardSocket(socket, (event) => {
+      if (isClosing() && STARTS_A_GAME.has(event)) return RESTARTING;
+      if (usesDatabase && !isDatabaseReady() && NEEDS_ACCOUNT.test(event)) return DATABASE_UNAVAILABLE;
+      return null;
+    });
     logServerEvent("socket_connect", { socketId: socket.id });
 
     function checkRateLimit(
@@ -2112,19 +2165,60 @@ export function createKouppiServer(opts?: {
     });
   });
 
+  function allRooms() {
+    return [...getRoomStore().keys()].map((id) => getRoom(id)).filter((room) => room !== undefined);
+  }
+
+  function stopCareerMatches() {
+    for (const room of allRooms()) {
+      if (!isCareerRoom(room) || room.career?.settled) continue;
+      const roomId = room.id;
+      if (room.career) room.career.settled = true; // nothing may be paid out after this
+      io.to(roomId).emit("roomClosed", { reason: "server_restarting" });
+      cancelCareerGame(roomId, io);
+      closeRoom(roomId);
+    }
+  }
+
+  const stopCleanup = () => {
+    clearInterval(cleanupInterval);
+    clearInterval(sessionCleanup);
+    if (matchmakingInterval) clearInterval(matchmakingInterval);
+    clearOnMatchFound();
+    stopCareerStaleRoomCleanup();
+    setCareerGameKickoff(null);
+  };
+
+  /** Warn players, let rounds finish for up to `graceMs`, save everything and close. */
+  async function shutdown({ graceMs }: { graceMs: number }): Promise<void> {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    io.emit("serverNotice", RESTARTING);
+    const deadline = Date.now() + graceMs;
+    while (Date.now() < deadline && allRooms().some((r) => r.state?.phase === "Round")) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (usesDatabase && isDatabaseReady()) {
+      for (const room of allRooms().filter((r) => r.state && !isCareerRoom(r))) {
+        runSafely("save_session", () => persistCasualFriendsSessionFromRoom(room));
+      }
+    }
+    stopCareerMatches();
+    await new Promise((resolve) => setTimeout(resolve, 50)); // rewards of those sessions
+    stopCleanup();
+    if (cloud) await cloud.stop();
+    else if (usesDatabase) closeDatabase();
+    await new Promise<void>((resolve) => io.close(() => resolve()));
+  }
+
   // Return server components with cleanup function
   return { 
+    shutdown,
     app, 
     httpServer, 
     io,
     // Call this to stop intervals and clear matchmaking handler when shutting down
-    stopCleanup: () => {
-      clearInterval(cleanupInterval);
-      if (matchmakingInterval) clearInterval(matchmakingInterval);
-      clearOnMatchFound();
-      stopCareerStaleRoomCleanup();
-      setCareerGameKickoff(null);
-    },
+    stopCleanup,
     /** True when createKouppiServer registered the Career matchmaking callback. */
     careerMatchmakingWired: careerDbInitialized,
   };

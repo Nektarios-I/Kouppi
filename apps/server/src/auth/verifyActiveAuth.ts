@@ -9,7 +9,12 @@ import { verifyToken, type JWTPayload } from "./jwt.js";
 export function verifyActiveAuthToken(token: string): JWTPayload | null {
   const payload = verifyToken(token);
   if (!payload) return null;
-  const sessionUserId = validateSession(payload.sid);
+  let sessionUserId: string | null;
+  try {
+    sessionUserId = validateSession(payload.sid);
+  } catch {
+    return null; // accounts are not loaded yet
+  }
   if (!sessionUserId || sessionUserId !== payload.userId) return null;
   return payload;
 }

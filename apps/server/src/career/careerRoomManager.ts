@@ -871,6 +871,13 @@ export function isCareerGame(gameRoomId: string): boolean {
  * rating, trophies and stats, and record the match. All of it is saved together or
  * not at all.
  */
+/** End a match without a result, because the server is stopping. Accounts are unchanged. */
+export function cancelCareerGame(gameRoomId: string, io: Server): void {
+  const careerRoom = getCareerRoomByGameId(gameRoomId);
+  careerGameMapping.delete(gameRoomId);
+  if (careerRoom) markRoomFinished(careerRoom.id, io);
+}
+
 export function handleCareerGameEnd(
   gameRoomId: string,
   playerResults: CareerPlayerResult[],
