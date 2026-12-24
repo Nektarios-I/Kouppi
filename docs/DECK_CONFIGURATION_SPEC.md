@@ -23,9 +23,11 @@ Introduce two authoritative per-table rules across KOUPPI:
 - `CONTINUOUS_SHOE`:
   - Build full shoe from `deckCount` physical decks once when table starts.
   - Draw across rounds from remaining cards.
-  - No drawn card returns until a reshuffle boundary.
+  - No drawn card returns until the shoe is reshuffled.
   - If remaining cards are insufficient for the next round requirement, rebuild+shuffle full shoe **before that round starts**.
-  - Never reshuffle mid-round.
+  - If the shoe still runs out during a round, the mid-round reshuffle below applies.
+
+- **Mid-round reshuffle (both policies, all modes):** when a draw needs more cards than remain, the used cards are shuffled back in and the same round continues with the pot unchanged. Cards face up on the table stay out. Players see "Deck reshuffled".
 
 ### Number of Decks
 
@@ -84,12 +86,12 @@ Based on current KOUPPI flow:
 
 V1 safety rule:
 
-- In `CONTINUOUS_SHOE`, only reshuffle at **round boundary**.
+- In `CONTINUOUS_SHOE`, prefer to reshuffle at the **round boundary**.
 - At start of new round, if remaining cards are below **minimum start buffer**, rebuild shoe.
 - Minimum start buffer is derived from guaranteed per-turn needs and active players:
   - At least enough for one full orbit start-turn deal: `2 * activePlayers`
   - plus reveal safety for first actionable decision: `+1`
-- No mid-round reshuffle; if extreme exhaustion occurs due unexpectedly long round, the engine must gracefully force boundary handling by pre-round thresholds and conservative checks.
+- A long round can still use every card. The engine then reshuffles mid-round; it never stops the round for lack of cards.
 
 ## Lifecycle rules
 
@@ -108,8 +110,8 @@ V1 safety rule:
 ### In-round draw
 
 - Draw only from current active shoe.
-- No emergency discard reshuffle mid-round.
-- Draw function errors/guards if impossible draw requested.
+- When too few cards remain, rebuild the shoe from every card that is not face up (`reshuffleUsedCards`), so cards held by a player who left are not lost.
+- `shoe.midRoundReshuffles` counts these reshuffles.
 
 ### Round end and reveal timing
 
@@ -194,7 +196,7 @@ V1 safety rule:
 - Both policies functionally distinct and test-covered.
 - Multi-deck shoes produce exact card counts and unique card ids.
 - Continuous shoe never draws card outside remaining pool.
-- No mid-round reshuffle in continuous mode.
+- A round continues with the same pot when the shoe runs out, and no face-up card is dealt again.
 - Reconnect preserves exact remaining shoe.
 - Host-only settings are enforced server-side.
 - Auto/Career tables do not depend on client-provided deck config.

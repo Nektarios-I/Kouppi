@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { io, Socket } from "socket.io-client";
 import { formatConnectionError, getServerUrl } from "@/lib/serverUrl";
-import type { GameState } from "@kouppi/game-core";
+import type { PublicGameState } from "@kouppi/game-core";
 import { SHISTRI_DEFAULT_MIN_CHIP, SHISTRI_DEFAULT_PERCENT } from "@kouppi/game-core";
 import { formatSocketError } from "@/lib/errorMessages";
 import { isPlayerMuted } from "@/lib/mutedPlayers";
@@ -166,7 +166,7 @@ type RemoteStore = {
   playersInRoom: PlayerInfo[];
   spectatorsInRoom: PlayerInfo[]; // Spectators are similar to PlayerInfo
   gameStarted: boolean;
-  state: GameState | null;
+  state: PublicGameState | null;
   
   // Turn timer
   turnTimer: TurnTimerInfo | null;
@@ -378,7 +378,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           cosmetics: cosmeticsById.get(p.id),
         })) || [];
       set({
-        state: gameState as GameState,
+        state: gameState as PublicGameState,
         gameStateVersion: incomingVersion ?? currentVersion,
         pendingIntent: null,
         playersInRoom: players,
@@ -666,6 +666,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       hostId: null,
       isSpectator: false,
       state: null,
+      gameStateVersion: 0,
       playersInRoom: [],
       spectatorsInRoom: [],
       gameStarted: false,
@@ -732,6 +733,8 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             isHost: true,
             hostId: playerId,
             state: snap || null,
+            // Versions count per room, so a new room starts from its own.
+            gameStateVersion: snap?.version ?? 0,
             roomConfig: config as RoomConfig,
             playersInRoom: roomData?.players || [{ id: playerId, name: playerName, avatar: playerAvatar || undefined, ready: true, connected: true }],
             gameStarted: false,
@@ -786,7 +789,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             isHost,
             hostId: roomData?.hostId || null,
             isSpectator: false,
-            state: snap ? (gameState as GameState) : null,
+            state: snap ? (gameState as PublicGameState) : null,
             gameStateVersion: incomingVersion,
             playersInRoom: players,
             spectatorsInRoom: roomData?.spectators || [],
@@ -900,7 +903,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
 
   // Subscribe to a career room without re-adding the player (player already added server-side)
   subscribeToCareerRoom: async (roomId: string) => {
-    const { socket, playerId, playerName, playerAvatar } = get();
+    const { socket, playerId, playerName } = get();
     if (!socket) return { success: false, error: "Not connected" };
     if (!playerId || !playerName) return { success: false, error: "Identity not set" };
     
@@ -909,8 +912,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       socket.emit("subscribeCareerRoom", {
         roomId,
         playerId,
-        playerName,
-        avatar: playerAvatar || undefined,
+        authToken: useAuthStore.getState().token ?? undefined,
       }, (err: any, snap: any, roomData: any) => {
         if (err) {
           set({ lastError: err.message || "Subscribe failed" });
@@ -925,6 +927,9 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             hostId: roomData?.hostId || null,
             isSpectator: false,
             state: snap || null,
+            gameStateVersion: snap?.version ?? 0,
+            roomUpdateVersion: roomData?.version ?? 0,
+            roundEnded: snap?.phase === "RoundEnd",
             playersInRoom: players,
             spectatorsInRoom: roomData?.spectators || [],
             gameStarted: snap?.phase !== "Lobby" && snap?.phase !== undefined,
@@ -1227,7 +1232,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             roomCode: resolvedCode,
             isHost: false,
             isSpectator: true,
-            state: snap ? (gameState as GameState) : null,
+            state: snap ? (gameState as PublicGameState) : null,
             gameStateVersion: incomingVersion,
             playersInRoom: players,
             spectatorsInRoom: spectators,
@@ -1332,3 +1337,21 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
   },
 }));
+
+/**
+ * After signing out, an account's ID must not be reused for guest play: the server
+ * refuses it. Keep it while still seated in a room, then let the player pick a name.
+ */
+let signedOutId: string | null = null;
+function forgetSignedOutIdentity() {
+  const { playerId, roomId } = useRemoteGameStore.getState();
+  if (signedOutId && playerId === signedOutId && !roomId) {
+    useRemoteGameStore.setState({ playerId: null, playerName: null });
+  }
+}
+useAuthStore.subscribe((now, before) => {
+  if (now.user) signedOutId = null;
+  else if (before.user) signedOutId = before.user.id;
+  forgetSignedOutIdentity();
+});
+useRemoteGameStore.subscribe(forgetSignedOutIdentity);

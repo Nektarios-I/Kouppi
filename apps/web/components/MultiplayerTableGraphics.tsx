@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
 import { useCareerLobbyStore } from "@/store/careerLobbyStore";
 import type { AvatarConfig } from "@/store/remoteGameStore";
-import type { GameState } from "@kouppi/game-core";
+import type { PublicGameState } from "@kouppi/game-core";
 import { canShistri, shistriBet } from "@kouppi/game-core";
 import { PokerTable } from "./PokerTable";
 import { useGameSounds } from "@/hooks/useSounds";
@@ -48,7 +48,7 @@ type PendingConfirm =
 
 export default function MultiplayerTableGraphics() {
   const { state, playerId } = useRemoteGameStore();
-  const gameState = state as GameState | null;
+  const gameState = state as PublicGameState | null;
   const lastResolution = gameState?.lastResolution as
     | {
         kind: "bet" | "kouppi" | "shistri" | "pass";
@@ -120,7 +120,7 @@ function MultiplayerTableBody() {
   const prevTimerLow = useRef<boolean>(false);
   const clearCareerGameSession = useCareerLobbyStore((s) => s.clearGameSession);
 
-  const gameState = state as GameState | null;
+  const gameState = state as PublicGameState | null;
 
   const avatarMap = useMemo(() => {
     const map: Record<string, AvatarConfig> = {};
@@ -445,7 +445,7 @@ function MultiplayerTableBody() {
           >
             {resettingTable ? "Resetting…" : "Play Again (waiting room)"}
           </HudButton>
-        ) : (
+        ) : isCareerGameRoomId(roomId) ? null : (
           <div className="flex-1 text-center text-gray-400 py-3 bg-black/25 rounded-xl font-ui text-sm border border-white/5">
             Waiting for host to reset the table…
           </div>

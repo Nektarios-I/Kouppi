@@ -25,6 +25,15 @@ export function runMigrations(db: Database.Database): void {
   db.exec(FRIENDS_SCHEMA_SQL);
   db.exec(REWARD_SCHEMA_SQL);
 
+  for (const column of [
+    "player1_hands_played",
+    "player1_hands_won",
+    "player2_hands_played",
+    "player2_hands_won",
+  ]) {
+    ensureColumn(db, "matches", column, `${column} INTEGER NOT NULL DEFAULT 0`);
+  }
+
   // Reward columns added after initial reward_user_state create
   ensureColumn(db, "reward_user_state", "mission_reroll_tokens", "mission_reroll_tokens INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "reward_user_state", "shistri_declared_total", "shistri_declared_total INTEGER NOT NULL DEFAULT 0");

@@ -110,7 +110,7 @@
 - Impossible draws prevention:
   - Planned centralized draw guard + pre-round threshold checks.
 - Continuous shoe mid-round reshuffle:
-  - Planned prohibition; reshuffle only on round boundary.
+  - Superseded: a round that uses every card now reshuffles the used cards and continues. See DECK_CONFIGURATION_SPEC.md.
 - Reconnect preservation:
   - Planned shoe state persisted in authoritative `GameState` and broadcast.
 - Auto/Career not client-controlled:

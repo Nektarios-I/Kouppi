@@ -25,6 +25,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   player_not_found: "Player not found in this room.",
   player_disconnected: "That player is disconnected right now.",
   invalid_session_token: "Could not reclaim your seat — rejoin from the lobby with your room code.",
+  auth_required: "Your login has expired. Please sign in again.",
+  not_allowed_in_career: "Not available in Career matches.",
   invalid_auth_token: "Your login session expired. Sign in again and retry.",
   join_failed: "Could not join the room.",
   create_failed: "Could not create the room.",

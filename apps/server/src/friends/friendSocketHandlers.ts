@@ -4,6 +4,7 @@
 
 import { Server, Socket } from "socket.io";
 import { verifyActiveAuthToken } from "../auth/verifyActiveAuth.js";
+import { checkEventRateLimit, recordEvent } from "../security/rateLimit.js";
 import {
   getUserById,
   listFriends,
@@ -29,9 +30,7 @@ function authenticateSocket(socket: Socket, token: string): { userId: string; us
   if (!payload) return null;
   const user = getUserById(payload.userId);
   if (!user) return null;
-  const info = { userId: user.id, username: user.username };
-  authenticatedSockets.set(socket.id, info);
-  return info;
+  return { userId: user.id, username: user.username };
 }
 
 function getSocketUser(socket: Socket): { userId: string; username: string } | null {
@@ -97,7 +96,15 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
       return;
     }
 
-    incrementUserSockets(result.userId);
+    const previous = getSocketUser(socket);
+    if (previous?.userId !== result.userId) {
+      if (previous) {
+        decrementUserSockets(previous.userId);
+        await socket.leave(userChannel(previous.userId));
+      }
+      incrementUserSockets(result.userId);
+    }
+    authenticatedSockets.set(socket.id, result);
     cancelPresenceOfflineGrace(result.userId);
     await socket.join(userChannel(result.userId));
     await refreshUserPresence(result.userId, { status: "lobby" });
@@ -140,7 +147,11 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
         cb?.({ code: "not_friends", message: "You can only invite friends" });
         return;
       }
-      const friendProfile = getFriendProfile(user.userId, payload.friendId);
+      if (!checkEventRateLimit(socket.id, "friends:invite", 10).allowed) {
+        cb?.({ code: "rate_limited", message: "Too many invites. Please wait a minute." });
+        return;
+      }
+      recordEvent(socket.id, "friends:invite");
       emitToUser(io, payload.friendId, "friends:invite", {
         fromUserId: user.userId,
         fromUsername: user.username,
@@ -173,14 +184,16 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
   );
 
   socket.on("friends:notifyRequest", (payload: { requestId: string }) => {
+    const user = getSocketUser(socket);
     const request = getFriendRequestById(payload.requestId);
-    if (!request) return;
+    if (!user || request?.fromUserId !== user.userId || request.status !== "pending") return;
     emitToUser(io, request.toUserId, "friends:request", { request });
   });
 
   socket.on("friends:notifyAccepted", (payload: { requestId: string; friendId: string }) => {
+    const user = getSocketUser(socket);
     const request = getFriendRequestById(payload.requestId);
-    if (!request) return;
+    if (!user || request?.toUserId !== user.userId || request.status !== "accepted") return;
     const accepterProfile = getFriendProfile(request.toUserId, request.fromUserId);
     const requesterProfile = getFriendProfile(request.fromUserId, request.toUserId);
     emitToUser(io, request.fromUserId, "friends:accepted", {
@@ -197,7 +210,7 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
 
   socket.on("friends:notifyRemoved", (payload: { friendId: string }) => {
     const user = getSocketUser(socket);
-    if (!user) return;
+    if (!user || isFriend(user.userId, payload.friendId)) return;
     emitToUser(io, payload.friendId, "friends:removed", { userId: user.userId });
   });
 
@@ -227,4 +240,9 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
 
 export function getAuthenticatedUserId(socketId: string): string | undefined {
   return authenticatedSockets.get(socketId)?.userId;
+}
+
+/** How many connections this user has open. */
+export function getUserSocketCount(userId: string): number {
+  return userSocketCounts.get(userId) ?? 0;
 }

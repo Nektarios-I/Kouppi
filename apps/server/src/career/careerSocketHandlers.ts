@@ -197,7 +197,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
       }
 
       // Check if already in a room
-      const currentRoom = getRoomBySocket(socket.id);
+      const currentRoom = getRoomBySocket(socket.id) ?? getCareerRoomByUserId(user.id);
       if (currentRoom) {
         const err = { code: "already_in_room", message: "Already in a room" };
         cb ? cb(err) : socket.emit("career:error", err);

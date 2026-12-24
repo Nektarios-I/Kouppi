@@ -1,6 +1,6 @@
 "use client";
 
-import type { GameState } from "@kouppi/game-core";
+import type { PublicGameState } from "@kouppi/game-core";
 import CenterCards from "./CenterCards";
 import { getCenterCardsPresentation } from "./useCenterCardsPresentation";
 import { ChipStack } from "@/components/ChipAnimation";
@@ -8,12 +8,12 @@ import CasinoBackground from "./CasinoBackground";
 import { useTableTheme } from "@/hooks/useTableTheme";
 
 interface ThreeDTablePlaceholderProps {
-  state: GameState | null;
+  state: PublicGameState | null;
   title?: string;
 }
 
 /**
- * Scaffold for a future 3D table view — reads GameState but renders a static CSS perspective mock.
+ * Scaffold for a future 3D table view — reads PublicGameState but renders a static CSS perspective mock.
  */
 export default function ThreeDTablePlaceholder({
   state,

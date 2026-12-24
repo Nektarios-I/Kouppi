@@ -124,4 +124,12 @@ export type Room = {
   };
   /** Career Mode metadata (only present for career games) */
   metadata?: CareerMetadata;
+  /** Career match bookkeeping, settled against the accounts once when the match ends */
+  career?: {
+    /** Final stacks of players who already left */
+    stacks: Record<string, number>;
+    /** Rounds each player won by taking the last of the pot */
+    handsWon: Record<string, number>;
+    settled: boolean;
+  };
 };

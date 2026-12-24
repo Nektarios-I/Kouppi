@@ -181,7 +181,8 @@ export function buildRoomUpdatePayload(room: Room): {
           ? Math.max(0, Math.ceil((s.disconnectedAt + RECONNECT_GRACE_MS - now) / 1000))
           : null,
       })) || [],
-    hostId: room.hostId,
+    // Career opponents are equals: clients must not show host controls.
+    hostId: isCareerRoom(room) ? undefined : room.hostId,
     chatMutedAll: !!room.chatMutedAll,
     chatMutedPlayerIds: room.chatMutedPlayerIds ? [...room.chatMutedPlayerIds] : [],
     config: {
@@ -286,7 +287,10 @@ export function createRoomWithCreator(
   const hasPassword = !!(password && password.trim().length > 0);
   base.listedInLobby = options?.listedInLobby ?? !hasPassword;
   if (options?.presetLabel) base.presetLabel = options.presetLabel;
-  if (metadata) base.metadata = metadata;
+  if (metadata) {
+    base.metadata = metadata;
+    base.career = { stacks: {}, handsWon: {}, settled: false };
+  }
   // Hash optional password for private rooms
   if (password && password.trim().length > 0) {
     base.passwordHash = hashRoomPassword(password.trim());
@@ -755,6 +759,7 @@ export function syncGamePlayersToRoom(id: string): void {
     
     // Log removed players
     for (const removed of removedPlayers) {
+      if (room.career) room.career.stacks[removed.id] = removed.bankroll;
       room.state.history.push(`${removed.name} left the game`);
     }
     room.state.history.push("Players synced to room");
@@ -776,12 +781,24 @@ export function closeRoom(id: string): void {
   store().delete(id);
 }
 
+export function isCareerRoom(room: Room): boolean {
+  return room.metadata?.matchType === "career";
+}
+
+export function recordCareerHandWon(room: Room, playerId: string): void {
+  if (!room.career) return;
+  room.career.handsWon[playerId] = (room.career.handsWon[playerId] ?? 0) + 1;
+}
+
 /** Apply a client gameplay intent (pass/bet/kouppi/shistri only). */
 export function handleClientIntent(id: string, playerId: string, intent: Action): Room {
   if (!CLIENT_INTENT_TYPES.has(intent.type)) {
     throw new Error("forbidden_intent");
   }
-  return handleIntent(id, playerId, intent);
+  const room = handleIntent(id, playerId, intent);
+  // Only a winning move can empty the pot, so whoever ended the round won it.
+  if (room.state?.phase === "RoundEnd") recordCareerHandWon(room, playerId);
+  return room;
 }
 
 /** Apply a system intent (server-only flow control). */

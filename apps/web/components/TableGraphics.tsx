@@ -39,6 +39,7 @@ import GameSettingsMenu from "./game/GameSettingsMenu";
 import HistoryDrawer from "./game/HistoryDrawer";
 import GameActionDock, { type GameActionDockState } from "./game/GameActionDock";
 import ConfirmDialog from "./game/ConfirmDialog";
+import { useToast } from "./game/Toast";
 
 export default function SinglePlayerTableGraphics() {
   const { state } = useGameStore();
@@ -79,6 +80,14 @@ function SinglePlayerTableBody() {
   const [showRoundEndUi, setShowRoundEndUi] = useState(false);
   const tableSurfaceRef = useRef<HTMLDivElement>(null);
   const feedback = useTableFeedback();
+  const { showToast } = useToast();
+  const reshuffles = state.shoe.midRoundReshuffles;
+  const announcedReshuffles = useRef(reshuffles);
+
+  useEffect(() => {
+    if (reshuffles > announcedReshuffles.current) showToast("Deck reshuffled");
+    announcedReshuffles.current = reshuffles;
+  }, [reshuffles, showToast]);
 
   const sounds = useGameSounds();
   const prevIsMyTurn = useRef<boolean>(false);

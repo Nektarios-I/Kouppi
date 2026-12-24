@@ -595,14 +595,14 @@ describe("Career flow contracts (Batch 1)", () => {
     const sub1 = await new Promise<{ err: any; snap: any }>((resolve) => {
       game1.emit(
         "subscribeCareerRoom",
-        { roomId: gameRoomId, playerId: u1.id, playerName: u1.username },
+        { roomId: gameRoomId, playerId: u1.id, authToken: t1 },
         (err: any, snap: any) => resolve({ err: err ?? null, snap: snap ?? null })
       );
     });
     const sub2 = await new Promise<{ err: any; snap: any }>((resolve) => {
       game2.emit(
         "subscribeCareerRoom",
-        { roomId: gameRoomId, playerId: u2.id, playerName: u2.username },
+        { roomId: gameRoomId, playerId: u2.id, authToken: t2 },
         (err: any, snap: any) => resolve({ err: err ?? null, snap: snap ?? null })
       );
     });
