@@ -9,7 +9,7 @@ import {
   ALLOWED_DECK_COUNTS,
 } from "./types.js";
 import { buildShoe, fullDeck, shuffle, draw } from "./deck.js";
-import { makeRng } from "./rng.js";
+import { cryptoRandomFloat, makeRng } from "./rng.js";
 import {
   isConsecutive, isPair,
   canShistri, shistriBet
@@ -41,7 +41,10 @@ export class IllegalActionError extends Error {
 export function initGame(params: {
   players: { id: string; name: string; isBot?: boolean }[];
   config?: Partial<TableConfig>;
+  /** Reproducible shuffles, for tests and offline play. */
   seed?: number;
+  /** Random source in [0, 1). Online games pass a cryptographically secure one. */
+  rng?: () => number;
 }): GameState {
   const normalizedDeckCount = normalizeDeckCount(params.config?.deckCount);
   const normalizedShufflePolicy = normalizeShufflePolicy(params.config);
@@ -73,8 +76,8 @@ export function initGame(params: {
     ante: anteProgression.startingAnte,
     anteProgression,
   };
-  const seed = params.seed ?? 123456;
-  const rng = makeRng(seed);
+  const seed = params.rng ? null : params.seed ?? null;
+  const rng = params.rng ?? (params.seed !== undefined ? makeRng(params.seed) : cryptoRandomFloat);
   const deck = shuffle(buildShoe(normalizedDeckCount, 1), rng);
   const players: Player[] = params.players.map((p) => ({
     id: p.id,
@@ -95,6 +98,7 @@ export function initGame(params: {
       shoeSize: fullDeck().length * normalizedDeckCount,
       generation: 1,
       shuffleCount: 1,
+      midRoundReshuffles: 0,
       remaining: deck.length,
     },
     turn: null,
@@ -180,11 +184,30 @@ function prepareRoundShoe(state: GameState) {
   }
 }
 
-/** Ensure we have at least `need` cards to draw; no mid-round reshuffle. */
+/**
+ * Shuffle every card that is not face up back into the deck, mid-round.
+ * Starts from the full shoe rather than the discard pile, so cards that went
+ * missing (a player left with cards in front of them) come back too.
+ */
+function reshuffleUsedCards(state: GameState) {
+  const up = state.turn?.upcards;
+  const faceUp = new Set(up ? [up.a.id, up.b.id] : []);
+  const cards = buildShoe(state.shoe.deckCount, state.shoe.generation).filter((c) => !faceUp.has(c.id));
+  state.deck = shuffle(cards, state.rng);
+  state.discard = [];
+  state.shoe.shuffleCount += 1;
+  state.shoe.midRoundReshuffles = (state.shoe.midRoundReshuffles ?? 0) + 1;
+  refreshRemaining(state);
+  state.history.push("Deck reshuffled");
+}
+
+/** Ensure we have at least `need` cards to draw, reshuffling used cards if the deck runs out. */
 function ensureDraw(state: GameState, need: number) {
-  if (need <= 0) return;
   if (state.deck.length >= need) return;
-  throw new IllegalActionError(`Shoe exhausted: need ${need}, have ${state.deck.length}`);
+  reshuffleUsedCards(state);
+  if (state.deck.length < need) {
+    throw new Error(`Not enough cards in the shoe: need ${need}, have ${state.deck.length}`);
+  }
 }
 
 export function applyAction(s: GameState, action: Action): GameState {
