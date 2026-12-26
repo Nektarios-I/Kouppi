@@ -49,6 +49,37 @@ Play alone against bots, open a room for friends, or climb in career mode. Rooms
 | [`packages/protocol`](packages/protocol) | Message types |
 | [`packages/database`](packages/database) | SQLite storage, with a permanent copy in Turso |
 
+## Know your odds
+
+The chance depends almost entirely on the gap between your two cards. The computer opponents use the same rule:
+
+| Your cards | Ranks that win | Chance |
+|---|:---:|:---:|
+| 7 and 8, or a pair | 0 | 0% |
+| 6 and 8 (Shistri) | 1 | about 8% |
+| 5 and 9 | 3 | about 23% |
+| 3 and Jack | 7 | about 54% |
+| Ace and King | 11 | about 85% |
+
+Bots come in three levels. A harder bot bets a larger share of the pot and dares to call Kouppi at 62%, where an easy bot waits for 78%.
+
+## Career mode
+
+- **Six leagues,** from Bronze to Master, each with higher stakes.
+- **Elo rating,** as in chess. New players start at 1200 and move quickly at first, then settle.
+- **Trophies.** Beating a stronger player earns more, up to 45 for one win.
+- **Reasons to return:** daily and weekly missions, a 30-level season, a reward wheel, achievements and cosmetics.
+
+Private rooms can be shaped to taste: 1 to 9 decks, an ante that rises every few rounds, and spectators on or off.
+
+## Fair play
+
+- **Hidden cards stay hidden.** The browser never receives a card that the player should not see.
+- **Nobody loses chips to a crash.** Career balances change once, when the match ends. If the server stops midway, both accounts stay as they were.
+- **Broken messages cannot stop a table.** Every message is checked before it reaches the game, and logins are rate limited.
+
+These rules came from an audit of my own server, and each fix has a test. Details: [server safety report](docs/PHASE_1_SERVER_SAFETY_REPORT.md).
+
 ## Run it locally
 
 Needs **Node.js 20 to 22** and pnpm 10.
