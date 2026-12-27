@@ -49,8 +49,13 @@ for (const players of [2, 4, 6, 8]) {
     const problems: string[] = [];
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      await page.waitForTimeout(250);
-      for (const p of await overlaps(page)) problems.push(`${width}x${height}: ${p}`);
+      // The table moves to its new place after a turn of the phone; judge it once it stands still.
+      let now = ["not measured"];
+      for (let i = 0; i < 8 && now.length; i++) {
+        await page.waitForTimeout(250);
+        now = await overlaps(page);
+      }
+      for (const p of now) problems.push(`${width}x${height}: ${p}`);
     }
     expect(problems.join("\n")).toBe("");
   });

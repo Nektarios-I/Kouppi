@@ -3710,6 +3710,15 @@ select {
     display: none;
   }
 
+  /* The table never changes: draw it once, without its wide soft shadows, apart from what moves on it */
+  .poker-table-decor {
+    will-change: transform;
+  }
+
+  .poker-table-decor > * {
+    box-shadow: none !important;
+  }
+
   /* A steady glow instead of a pulse */
   .player-seat__avatar-wrap--turn {
     animation: none !important;
