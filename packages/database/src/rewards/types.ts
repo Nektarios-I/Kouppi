@@ -154,6 +154,8 @@ export interface MatchRewardEvent {
   /** Pot value credited toward pot_won missions when positive */
   potWon?: number;
   won: boolean;
+  /** Casual rooms only: rounds played, so that empty games do not count */
+  handsPlayed?: number;
 }
 
 /** @deprecated use MatchRewardEvent */

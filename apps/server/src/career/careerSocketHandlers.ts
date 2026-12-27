@@ -17,14 +17,17 @@ import {
   getTierById, 
   getAnteOptionById,
   canAccessTier,
-  canAffordAnte,
+  offeredStakes,
 } from "./tiers.js";
 import {
   joinQueue,
   leaveQueue,
   getQueueStatus,
+  getQueueSize,
+  getUsualWait,
   isInQueue,
-  type QueueEntry,
+  searchingPlayers,
+  REMATCH_AFTER_SECONDS,
 } from "./queue.js";
 import {
   findOrCreateRoom,
@@ -44,7 +47,7 @@ import {
   setCareerPlayerReady,
   type CareerPlayer,
 } from "./careerRoomManager.js";
-import { getUserById, getPublicPlayerCosmetics } from "@kouppi/database";
+import { MAX_RANKED_GAP, getPlayerMatches, getPublicPlayerCosmetics, getUserById } from "@kouppi/database";
 
 function careerPlayerCosmetics(userId: string) {
   try {
@@ -82,6 +85,104 @@ function authenticateSocket(socket: Socket, token: string): { userId: string; us
  */
 function getSocketUser(socket: Socket): { userId: string; username: string } | null {
   return authenticatedSockets.get(socket.id) || null;
+}
+
+/** With so few players, any opponent is better than none; the match is then for chips only. */
+const ANY_OPPONENT_AFTER_SECONDS = 45;
+
+type Account = NonNullable<ReturnType<typeof getUserById>>;
+
+const notEnoughChips = (buyIn: number) => ({
+  code: "insufficient_bankroll",
+  message: `Not enough chips. A table may cost at most a quarter of your chips, so this one needs ${(buyIn * 4).toLocaleString("en")}`,
+});
+
+function careerSeat(user: Account, socketId: string): CareerPlayer {
+  return {
+    odlayerId: user.id,
+    odlayerName: user.username,
+    odlating: user.rating,
+    odankroll: user.bankroll,
+    odocketId: socketId,
+    userId: user.id,
+    username: user.username,
+    rating: user.rating,
+    bankroll: user.bankroll,
+    socketId,
+    avatarId: user.avatarId,
+    cosmetics: careerPlayerCosmetics(user.id),
+    joinedAt: Date.now(),
+    ready: false,
+  };
+}
+
+function lastOpponent(userId: string): string | undefined {
+  const [last] = getPlayerMatches(userId, 1);
+  return last && (last.player1Id === userId ? last.player2Id : last.player1Id);
+}
+
+/** Signed-in players connected now, whatever the number of tabs. */
+function playersOnline(): number {
+  return new Set([...authenticatedSockets.values()].map((u) => u.userId)).size;
+}
+
+/** A table where one player waits and this one may sit down, the highest stake first. */
+function findOpenTable(
+  io: Server,
+  p: { rating: number; stakes: string[]; lastOpponentId?: string; waited: number }
+) {
+  return getAllCareerRooms()
+    .filter((room) => {
+      const host = room.players[0];
+      return (
+        room.status === "waiting" &&
+        room.players.length === 1 &&
+        host !== undefined &&
+        io.sockets.sockets.has(host.socketId) &&
+        p.stakes.includes(room.anteId) &&
+        (host.userId !== p.lastOpponentId || p.waited >= REMATCH_AFTER_SECONDS) &&
+        (Math.abs(host.rating - p.rating) <= MAX_RANKED_GAP || p.waited >= ANY_OPPONENT_AFTER_SECONDS)
+      );
+    })
+    .sort((a, b) => b.buyIn - a.buyIn)[0];
+}
+
+/** Players still searching also get the tables that were opened after they started. */
+export function seatSearchers(io: Server): void {
+  for (const p of searchingPlayers()) {
+    const table = findOpenTable(io, { ...p, stakes: p.anteIds ?? [p.anteId] });
+    const socket = table && io.sockets.sockets.get(p.socketId);
+    const user = socket && getUserById(p.playerId);
+    if (!table || !socket || !user) continue;
+    leaveQueue(p.playerId);
+    joinCareerRoom(table.id, careerSeat(user, socket.id), io, { socket });
+  }
+}
+
+/** Search for an opponent; the match may be found at once. */
+function searchForMatch(user: Account, socket: Socket, stakes: { anteId: string; anteIds?: string[] }) {
+  const { position } = joinQueue({
+    playerId: user.id,
+    playerName: user.username,
+    rating: user.rating,
+    trophies: user.trophies,
+    socketId: socket.id,
+    ...stakes,
+    lastOpponentId: lastOpponent(user.id),
+    queuedAt: Date.now(),
+  });
+  const about = { anteId: stakes.anteId, tierId: getAnteOptionById(stakes.anteId)?.tier.id };
+  // Matched at once: do not claim to be still searching, that would wipe the match on screen.
+  if (!isInQueue(user.id)) return { inQueue: false, matched: true, ...about, message: "Match found" };
+  const response = {
+    ...getQueueStatus(user.id),
+    inQueue: true,
+    position,
+    ...about,
+    message: "Searching for opponent...",
+  };
+  socket.emit("career:queueJoined", response);
+  return response;
 }
 
 /**
@@ -151,12 +252,13 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
         return;
       }
       
+      const offered = offeredStakes(user);
       const tiers = CAREER_TIERS.map((tier) => ({
         ...tier,
         accessible: user.rating >= tier.minRating,
         antes: tier.antes.map((ante) => ({
           ...ante,
-          canAfford: user.bankroll >= ante.buyIn,
+          canAfford: offered.includes(ante.id),
         })),
       }));
       
@@ -224,97 +326,62 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
         return;
       }
       
-      // Check bankroll
-      if (!canAffordAnte(user.bankroll, payload.anteId)) {
-        const err = { 
-          code: "insufficient_bankroll", 
-          message: `Not enough bankroll. Need ${anteOption.ante.buyIn} to join`,
-          requiredBankroll: anteOption.ante.buyIn,
-          currentBankroll: user.bankroll,
-        };
+      if (!offeredStakes(user).includes(payload.anteId)) {
+        const err = notEnoughChips(anteOption.ante.buyIn);
         cb ? cb(err) : socket.emit("career:error", err);
         return;
       }
 
-      // Refresh queue entry if already waiting (reconnect / second tab)
-      if (isInQueue(user.id)) {
-        const refreshEntry: QueueEntry = {
-          playerId: user.id,
-          playerName: user.username,
-          rating: user.rating,
-          trophies: user.trophies,
-          socketId: socket.id,
-          anteId: payload.anteId,
-          queuedAt: Date.now(),
-        };
-        const result = joinQueue(refreshEntry);
-        if (!isInQueue(user.id)) {
-          cb?.(null, {
-            inQueue: false,
-            matched: true,
-            anteId: payload.anteId,
-            tierId: anteOption.tier.id,
-            message: "Match found",
-          });
-          return;
-        }
-        const response = {
-          ...getQueueStatus(user.id),
-          inQueue: true,
-          position: result.position,
-          anteId: payload.anteId,
-          tierId: anteOption.tier.id,
-          message: "Searching for opponent...",
-        };
-        cb?.(null, response);
-        socket.emit("career:queueJoined", response);
-        return;
-      }
-      
-      // Create queue entry
-      const queueEntry: QueueEntry = {
-        playerId: user.id,
-        playerName: user.username,
-        rating: user.rating,
-        trophies: user.trophies,
-        socketId: socket.id,
-        anteId: payload.anteId,
-        queuedAt: Date.now(),
-      };
-      
-      // Join the queue (may match immediately and remove this player)
-      const result = joinQueue(queueEntry);
-
-      // Immediate match: do NOT claim still-in-queue (ACK would wipe client matchFound)
-      if (!isInQueue(user.id)) {
-        const matchedResponse = {
-          inQueue: false,
-          matched: true,
-          anteId: payload.anteId,
-          tierId: anteOption.tier.id,
-          message: "Match found",
-        };
-        cb?.(null, matchedResponse);
-        return;
-      }
-      
-      console.log(`[Career] ${user.username} joined queue (position ${result.position})`);
-      
-      const response = {
-        ...getQueueStatus(user.id),
-        inQueue: true,
-        position: result.position,
-        anteId: payload.anteId,
-        tierId: anteOption.tier.id,
-        message: "Searching for opponent...",
-      };
-      
+      const response = searchForMatch(user, socket, { anteId: payload.anteId });
       cb?.(null, response);
-      socket.emit("career:queueJoined", response);
     } catch (e: any) {
       const err = { code: "error", message: e.message };
       cb ? cb(err) : socket.emit("career:error", err);
     }
+  });
+
+  /**
+   * "Play": search every stake that suits the player's chips, and take a free seat at once.
+   */
+  socket.on("career:play", (payload: { token: string }, cb?: (err: any, data?: any) => void) => {
+    try {
+      const auth = authenticateSocket(socket, payload.token);
+      const user = auth && getUserById(auth.userId);
+      if (!user) {
+        cb?.({ code: "auth_failed", message: "Authentication required" });
+        return;
+      }
+      if (getRoomBySocket(socket.id) ?? getCareerRoomByUserId(user.id)) {
+        cb?.({ code: "already_in_room", message: "Already in a room" });
+        return;
+      }
+      const stakes = offeredStakes(user);
+      if (stakes.length === 0) {
+        cb?.({
+          code: "insufficient_bankroll",
+          message: "You do not have enough chips for a Career table. Collect your daily reward or complete missions to get more.",
+        });
+        return;
+      }
+
+      const table = findOpenTable(io, { rating: user.rating, stakes, lastOpponentId: lastOpponent(user.id), waited: 0 });
+      if (table) {
+        leaveQueue(user.id);
+        const joined = joinCareerRoom(table.id, careerSeat(user, socket.id), io, { socket });
+        if (joined.success) {
+          cb?.(null, { inQueue: false, matched: true, roomId: table.id, anteId: table.anteId, tierId: table.tierId });
+          return;
+        }
+      }
+      cb?.(null, searchForMatch(user, socket, { anteId: stakes[0]!, anteIds: stakes }));
+    } catch (e: unknown) {
+      cb?.({ code: "error", message: e instanceof Error ? e.message : "error" });
+    }
+  });
+
+  /** How busy Career is right now. */
+  socket.on("career:lobbyInfo", (_payload: { token: string }, cb?: (err: any, data?: any) => void) => {
+    cb?.(null, { online: playersOnline(), searching: getQueueSize(), usualWait: getUsualWait() });
   });
 
   /**
@@ -406,6 +473,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           ? getRoomsByAnte(payload.anteId)
           : getAllCareerRooms().filter((room) => room.status === "waiting");
 
+        const offered = offeredStakes(user);
         const rooms = source.map((room) => {
           const option = getAnteOptionById(room.anteId);
           return {
@@ -425,8 +493,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
             canJoin:
               room.status === "waiting" &&
               room.players.length < room.maxPlayers &&
-              canAccessTier(user.rating, room.tierId) &&
-              user.bankroll >= room.buyIn,
+              offered.includes(room.anteId),
             seatsOpen: Math.max(0, room.maxPlayers - room.players.length),
           };
         });
@@ -474,11 +541,8 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           cb ? cb(err) : socket.emit("career:error", err);
           return;
         }
-        if (!canAffordAnte(user.bankroll, payload.anteId)) {
-          const err = {
-            code: "insufficient_bankroll",
-            message: `Not enough bankroll. Need ${anteOption.ante.buyIn} to join`,
-          };
+        if (!offeredStakes(user).includes(payload.anteId)) {
+          const err = notEnoughChips(anteOption.ante.buyIn);
           cb ? cb(err) : socket.emit("career:error", err);
           return;
         }
@@ -518,22 +582,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           return;
         }
 
-        const player: CareerPlayer = {
-          odlayerId: user.id,
-          odlayerName: user.username,
-          odlating: user.rating,
-          odankroll: user.bankroll,
-          odocketId: socket.id,
-          userId: user.id,
-          username: user.username,
-          rating: user.rating,
-          bankroll: user.bankroll,
-          socketId: socket.id,
-          avatarId: user.avatarId,
-          cosmetics: careerPlayerCosmetics(user.id),
-          joinedAt: Date.now(),
-          ready: false,
-        };
+        const player = careerSeat(user, socket.id);
         const joined = joinCareerRoom(room.id, player, io, { socket });
         if (!joined.success || !joined.room) {
           const err = { code: "join_failed", message: joined.error ?? "Could not join waiting table" };
@@ -597,8 +646,8 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           cb ? cb(err) : socket.emit("career:error", err);
           return;
         }
-        if (user.bankroll < target.buyIn) {
-          const err = { code: "insufficient_bankroll", message: "Not enough bankroll" };
+        if (!offeredStakes(user).includes(target.anteId)) {
+          const err = notEnoughChips(target.buyIn);
           cb ? cb(err) : socket.emit("career:error", err);
           return;
         }
@@ -611,22 +660,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           leaveQueue(user.id);
         }
 
-        const player: CareerPlayer = {
-          odlayerId: user.id,
-          odlayerName: user.username,
-          odlating: user.rating,
-          odankroll: user.bankroll,
-          odocketId: socket.id,
-          userId: user.id,
-          username: user.username,
-          rating: user.rating,
-          bankroll: user.bankroll,
-          socketId: socket.id,
-          avatarId: user.avatarId,
-          cosmetics: careerPlayerCosmetics(user.id),
-          joinedAt: Date.now(),
-          ready: false,
-        };
+        const player = careerSeat(user, socket.id);
         const joined = joinCareerRoom(payload.roomId, player, io, { socket });
         if (!joined.success || !joined.room) {
           const err = {

@@ -94,8 +94,8 @@ describe("CAREER-RATE-001 handleCareerGameEnd uses rating delta", () => {
     const gameRoomId = `career-game-rate-${Date.now()}`;
     expect(markRoomInGame(room!.id, gameRoomId)).toBe(true);
 
-    const expectedWinnerRating = calculateNewRating(rating, rating, 1);
-    const expectedLoserRating = calculateNewRating(rating, rating, 0);
+    const expectedWinnerRating = calculateNewRating(rating, rating, 1, 0);
+    const expectedLoserRating = calculateNewRating(rating, rating, 0, 0);
 
     handleCareerGameEnd(
       gameRoomId,

@@ -7,6 +7,7 @@ import {
   useCareerLobbyStore,
   type Tier,
   type AnteOption,
+  type LobbyInfo,
   type WaitingRoomSummary,
 } from "@/store/careerLobbyStore";
 import { HudButton } from "@/components/game/HudButton";
@@ -22,11 +23,12 @@ import {
   savePlayerAvatarPreference,
 } from "@/lib/playerAvatarPreference";
 
+/** After this many seconds of searching, offer something else to do. */
+const OFFER_ALTERNATIVES_AFTER = 20;
+
 /**
- * Career entry: three parallel paths
- * 1) Quick Match (queue search)
- * 2) Create Waiting Table
- * 3) Browse all live waiting tables and join anytime
+ * Career entry: one Play button that finds a table by itself.
+ * Choosing an exact table, or opening one, is under "Advanced".
  */
 export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: string }) {
   const router = useRouter();
@@ -48,6 +50,8 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
     isJoiningRoom,
     gameRoomId,
     waitingRooms,
+    lobbyInfo,
+    refreshLobbyInfo,
     isLoadingWaitingRooms,
     error,
     connect,
@@ -144,7 +148,27 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
     browseAllWaitingRooms,
   ]);
 
-  const handleJoinAnte = async (anteId: string) => {
+  // How many players are here and how long it usually takes
+  useEffect(() => {
+    if (!token || !isConnected || currentRoom || matchFound) return;
+    refreshLobbyInfo(token);
+    const interval = setInterval(() => refreshLobbyInfo(token), 5000);
+    return () => clearInterval(interval);
+  }, [token, isConnected, currentRoom, matchFound, refreshLobbyInfo]);
+
+  const affordable = tiers
+    .filter((t) => t.accessible)
+    .flatMap((t) => t.antes)
+    .filter((a) => a.canAfford)
+    .sort((a, b) => a.buyIn - b.buyIn);
+
+  const handleWaitAtTable = async () => {
+    if (!token || !affordable[0]) return;
+    // Opening a table also ends the search on the server.
+    if (await createWaitingRoom(token, affordable[0].id)) leaveQueue(token);
+  };
+
+  const handleJoinAnte = async (anteId?: string) => {
     if (!token) return;
     await joinQueue(token, anteId);
   };
@@ -179,11 +203,6 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
   };
 
   const selectedTier = tiers.find((t) => t.id === selectedTierId);
-  const searchingLeagueName =
-    selectedTier?.name ??
-    tiers.find((t) => t.id === queueState?.tierId)?.name ??
-    "Career";
-
   if (!isLoggedIn()) {
     return (
       <LobbyCard title="Career Matchmaking" icon="🏆">
@@ -218,25 +237,38 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
   }
 
   if (queueState?.inQueue || isJoiningQueue) {
-    const queueTier = tiers.find((t) => t.id === queueState?.tierId) ?? selectedTier;
     return (
-      <LobbyCard title={`${queueTier?.emoji ?? "🔍"} Finding Match`} icon="◎">
+      <LobbyCard title="Finding an opponent" icon="◎">
         <div className="space-y-4">
-          <div
-            className="hud-status-banner !bg-gold/10 !border-gold/30 text-center"
-            role="status"
-            aria-live="polite"
-          >
-            <div className="text-2xl mb-2">🔍</div>
-            <div className="font-display text-lg font-bold text-gold mb-1">
-              Searching for a {searchingLeagueName} table…
+          <div className="hud-status-banner !bg-gold/10 !border-gold/30 text-center">
+            <div className="text-2xl mb-2" aria-hidden="true">🔍</div>
+            <div className="font-display text-lg font-bold text-gold mb-1" role="status">
+              Searching…
             </div>
             <div className="text-sm text-gray-400">
-              {queueState?.position ? `Position #${queueState.position} · ` : null}
-              {elapsedSec}s elapsed
-              {queueState?.queueSize ? ` · ${queueState.queueSize} in queue` : null}
+              {elapsedSec} s · <BusyLine info={lobbyInfo} />
             </div>
           </div>
+          {elapsedSec >= OFFER_ALTERNATIVES_AFTER && (
+            <div className="space-y-2" role="status">
+              <p className="text-sm text-gray-300 font-ui text-center">
+                Nobody suitable yet. You can keep searching, or:
+              </p>
+              <HudButton variant="bet" fullWidth onClick={handleWaitAtTable} disabled={!affordable[0]}>
+                Open a table and wait there
+              </HudButton>
+              <HudButton
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  handleCancelSearch();
+                  router.push("/play/single");
+                }}
+              >
+                Play against bots (not ranked)
+              </HudButton>
+            </div>
+          )}
           <HudButton variant="danger" fullWidth onClick={handleCancelSearch}>
             Cancel Search
           </HudButton>
@@ -446,6 +478,33 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
         </div>
       </LobbyCard>
 
+      <LobbyCard title="Play" icon="♠">
+        {!isLoadingTiers && tiers.length > 0 && affordable.length === 0 ? (
+          <p className="text-sm text-gray-300 font-ui mb-3">
+            You need at least 100 chips for a table. Collect your daily reward or complete missions to get more.
+          </p>
+        ) : (
+          <p className="text-sm text-gray-400 font-ui mb-3">
+            We find you an opponent of your strength at a table that suits your chips.
+          </p>
+        )}
+        <HudButton
+          variant="primary"
+          size="lg"
+          fullWidth
+          onClick={() => handleJoinAnte()}
+          disabled={affordable.length === 0 || isJoiningRoom}
+        >
+          Play
+        </HudButton>
+        <p className="text-sm text-gray-400 font-ui mt-3 text-center">
+          <BusyLine info={lobbyInfo} />
+        </p>
+      </LobbyCard>
+
+      <details className="settings-advanced">
+        <summary>Advanced: choose the exact table</summary>
+        <div className="space-y-5 pt-3">
       <LiveTablesBrowser
         rooms={waitingRooms}
         isLoading={isLoadingWaitingRooms}
@@ -465,7 +524,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
       ) : !selectedTierId ? (
         <LobbyCard title="Select a League" icon="🏆">
           <p className="text-sm text-gray-400 font-ui mb-3">
-            Quick Match or create a waiting table for a specific league stake.
+            Search at one exact table, or open one and wait there.
           </p>
           {tiers.length === 0 ? (
             <div className="space-y-3">
@@ -521,7 +580,21 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
           </LobbyCard>
         )
       )}
+        </div>
+      </details>
     </div>
+  );
+}
+
+function BusyLine({ info }: { info: LobbyInfo | null }) {
+  if (!info) return <>Looking who is here…</>;
+  const wait =
+    info.usualWait === null ? "" : info.usualWait < 60 ? ` · usual wait ${Math.max(1, info.usualWait)} s` : ` · usual wait ${Math.round(info.usualWait / 60)} min`;
+  return (
+    <>
+      {info.online === 1 ? "Only you are here now" : `${info.online} players here now`}
+      {wait}
+    </>
   );
 }
 
@@ -553,7 +626,7 @@ function LiveTablesBrowser({
       </p>
       {rooms.length === 0 ? (
         <div className="hud-status-banner text-center !py-4 font-ui text-sm text-gray-400">
-          {isLoading ? "Loading live tables…" : "No waiting tables right now — Quick Match or create one below."}
+          {isLoading ? "Loading live tables…" : "No waiting tables right now."}
         </div>
       ) : (
         <div className="space-y-2">
@@ -648,7 +721,10 @@ function AnteCard({
     <div className="lobby-room-row flex-col items-stretch gap-3" style={{ borderColor: tierColor + "30" }}>
       <div className="min-w-0">
         <div className="font-ui font-semibold text-white">{ante.label}</div>
-        <div className="text-sm text-gray-400">Buy-in: {ante.buyIn.toLocaleString()} chips</div>
+        <div className="text-sm text-gray-400">
+          Buy-in: {ante.buyIn.toLocaleString()} chips
+          {!ante.canAfford && ` · needs ${(ante.buyIn * 4).toLocaleString()} chips in your account`}
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <HudButton
@@ -657,7 +733,7 @@ function AnteCard({
           onClick={onQuickMatch}
           disabled={!ante.canAfford || isJoining}
         >
-          {isJoining ? "Searching…" : ante.canAfford ? "Quick Match" : "Not enough"}
+          {isJoining ? "Searching…" : ante.canAfford ? "Search here" : "Too expensive"}
         </HudButton>
         <HudButton
           variant="bet"
@@ -665,7 +741,7 @@ function AnteCard({
           onClick={onCreateWaiting}
           disabled={!ante.canAfford || isJoining}
         >
-          Create Waiting Table
+          Open a table
         </HudButton>
       </div>
     </div>

@@ -38,7 +38,7 @@ import casualRoutes from "./casual/casualRoutes.js";
 import friendsRoutes from "./friends/friendsRoutes.js";
 import rewardsRoutes from "./rewards/routes.js";
 import { persistCasualFriendsSessionFromRoom } from "./casual/persistCasualSession.js";
-import { registerCareerHandlers } from "./career/careerSocketHandlers.js";
+import { seatSearchers, registerCareerHandlers } from "./career/careerSocketHandlers.js";
 import { registerFriendHandlers, updateAndBroadcastPresence } from "./friends/friendSocketHandlers.js";
 import { computeCareerResults } from "./career/careerResults.js";
 import { cancelCareerGame, handleCareerGameEnd, handleMatchFound, startCareerStaleRoomCleanup, stopCareerStaleRoomCleanup, getRoomBySocket, buildCareerRoomUpdatePayload } from "./career/careerRoomManager.js";
@@ -71,7 +71,7 @@ const DATABASE_UNAVAILABLE = {
 };
 const STARTS_A_GAME = new Set([
   "createRoom", "startRoom", "playAgain", "newRound",
-  "career:joinAnte", "career:createWaitingRoom", "career:joinWaitingRoom", "career:setReady",
+  "career:play", "career:joinAnte", "career:createWaitingRoom", "career:joinWaitingRoom", "career:setReady",
 ]);
 const NEEDS_ACCOUNT = /^(career:|friends:(?!heartbeat)|subscribeCareerRoom$)/;
 
@@ -324,6 +324,7 @@ export function createKouppiServer(opts?: {
     const MATCHMAKING_INTERVAL_MS = 2000;
     matchmakingInterval = setInterval(() => {
       runMatchmaking();
+      seatSearchers(io);
     }, MATCHMAKING_INTERVAL_MS);
     startCareerStaleRoomCleanup(60_000);
   }

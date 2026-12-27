@@ -45,3 +45,13 @@ It is public: no secrets, and no details of security problems that are not fixed
 
 - Contact address for the privacy page (Stage 4).
 - Run `docs/PHONE_CHECKLIST.md` on real phones.
+
+## Where the work stopped (27 December 2026)
+
+Branch `fix/stage-3-ranking`, built on `feat/stage-2-phone`.
+
+- Stage 2: code finished and pushed, pull request not opened. To do: full test run, iPhone overlap test once more, new "after" screenshots.
+- Stage 3, written: trophies and fast ratings, reduced rewards for repeated or unequal pairs, turn time, missions from casual rooms, one Play button, open tables. Server tests for these pass.
+- Stage 3, not run yet: `e2e/career-matchmaking.spec.ts` and `e2e/restart.spec.ts` (start `node e2e/game-server.mjs` in `apps/web` first), the website build with the new Career screen, the full test suites.
+- Stage 3, not started: the page error in the lobby for signed-in players.
+- Stages 4 to 7: not started.

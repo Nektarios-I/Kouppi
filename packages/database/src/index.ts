@@ -83,6 +83,7 @@ export {
 // Matches
 export {
   createMatch,
+  countPairMatches,
   completeMatch,
   getMatchById,
   getPlayerMatches,
@@ -131,7 +132,8 @@ export {
   getMatchmakingRange,
   isMatchmakingCompatible,
   calculateNewRating,
-  calculateMultiplayerTrophyChange,
+  MAX_RANKED_GAP,
+  rankedShare,
   type MatchResult,
 } from "./rating.js";
 export { backupCloud, checkBackup, restoreBackup } from "./backup.js";

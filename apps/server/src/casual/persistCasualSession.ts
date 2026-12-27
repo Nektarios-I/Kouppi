@@ -39,18 +39,14 @@ export function persistCasualFriendsSessionFromRoom(room: Room): void {
     .then(({ onMatchFinished, getUserById }) => {
       for (const p of players) {
         if (!getUserById(p.playerId)) continue;
-        const bankrolls = players.map((x) => x.finalBankroll);
-        const best = Math.max(...bankrolls);
-        const won =
-          p.finalBankroll === best && players.filter((x) => x.finalBankroll === best).length === 1;
         onMatchFinished({
           eventId: `casual:${room.id}:${p.playerId}`,
           userId: p.playerId,
           mode: "multiplayer",
-          placement: won ? 1 : 2,
+          placement: 1,
           chipsWon: 0,
-          potWon: won ? Math.max(0, stats.biggestPot) : 0,
-          won,
+          won: false, // friends can agree who wins, so only taking part counts
+          handsPlayed: stats.handsPlayed,
         });
       }
     })

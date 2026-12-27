@@ -71,6 +71,8 @@ export const RoomConfig = z.object({
   spectatorsAllowed: z.boolean(),
   language: z.enum(["en"]),
   anteProgression: AnteProgressionConfig.optional(),
+  /** Seconds a player has for each turn */
+  turnTimeout: z.number().int().min(10).max(120).optional(),
 });
 
 export const CreateRoomPayload = z.object({

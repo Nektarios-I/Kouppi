@@ -44,6 +44,8 @@ export const SOCKET_PAYLOADS: Record<string, z.ZodTypeAny> = {
 
   "career:auth": z.object({ token }),
   "career:getTiers": z.object({ token }),
+  "career:play": z.object({ token }),
+  "career:lobbyInfo": z.object({ token }),
   "career:joinAnte": z.object({ token, anteId: id }),
   "career:leaveQueue": z.object({ token }),
   "career:getQueueStatus": z.object({ token }),

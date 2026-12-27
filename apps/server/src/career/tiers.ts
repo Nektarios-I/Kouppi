@@ -144,6 +144,19 @@ export function getAnteOptionById(anteId: string): { tier: AnteTier; ante: AnteO
 }
 
 /**
+ * Stakes worth offering, cheapest first: at most a quarter of the player's chips, so that
+ * one bad match does not end the fun. The cheapest table stays open while it can be paid.
+ */
+export function offeredStakes(player: { bankroll: number; rating: number }): string[] {
+  const affordable = CAREER_TIERS.filter((tier) => player.rating >= tier.minRating)
+    .flatMap((tier) => tier.antes)
+    .filter((ante) => ante.buyIn <= player.bankroll)
+    .sort((a, b) => a.buyIn - b.buyIn);
+  const sensible = affordable.filter((ante) => ante.buyIn <= player.bankroll / 4);
+  return (sensible.length ? sensible : affordable.slice(0, 1)).map((ante) => ante.id);
+}
+
+/**
  * Check if a player can access a specific tier
  */
 export function canAccessTier(rating: number, tierId: string): boolean {

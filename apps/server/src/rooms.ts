@@ -297,9 +297,8 @@ export function createRoomWithCreator(
     base.passwordHash = hashRoomPassword(password.trim());
   }
   // Allow custom turn timeout from config
-  if ((config as any)?.turnTimeout) {
-    base.turnTimeout = (config as any).turnTimeout;
-  }
+  const { turnTimeout } = (config ?? {}) as { turnTimeout?: number };
+  if (turnTimeout) base.turnTimeout = turnTimeout;
   return base;
 }
 
@@ -827,7 +826,8 @@ export function handleIntent(id: string, playerId: string, intent: Action): Room
   // Authoritative in-match reward progress for authenticated players
   try {
     const resolution = room.state.lastResolution;
-    if (resolution && (resolution.kind === "bet" || resolution.kind === "kouppi" || resolution.kind === "shistri")) {
+    // Only in Career: friends choose their own stakes, so bets there prove nothing.
+    if (isCareerRoom(room) && resolution && (resolution.kind === "bet" || resolution.kind === "kouppi" || resolution.kind === "shistri")) {
       void import("@kouppi/database").then(({ getUserById, onGameplayRewardEvent }) => {
         const user = getUserById(playerId);
         if (!user) return;

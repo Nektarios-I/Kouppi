@@ -23,10 +23,13 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
-    { name: "desktop", use: devices["Desktop Chrome"] },
+    { name: "desktop", use: devices["Desktop Chrome"], testIgnore: /restart/ },
     // The same tests in the browser engine of iPhones, and as an Android phone.
-    { name: "iphone", use: devices["iPhone 13"], testMatch: PHONE_TESTS },
+    // Test computers draw without a graphics chip, so at 1x instead of 3x sharpness. The layout is the same.
+    { name: "iphone", use: { ...devices["iPhone 13"], deviceScaleFactor: 1 }, testMatch: PHONE_TESTS },
     { name: "android", use: devices["Pixel 7"], testMatch: PHONE_TESTS },
+    // Last and alone, because it restarts the game server.
+    { name: "restart", use: devices["Desktop Chrome"], testMatch: /restart\.spec\.ts/, dependencies: ["desktop", "iphone", "android"] },
   ],
   webServer: {
     // PLAYWRIGHT_PROD=1 tests the built site (run "next build" first), which is much faster.

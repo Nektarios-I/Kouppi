@@ -87,6 +87,13 @@ export interface QueueState {
   fallbackMode?: "expanded" | "cross-tier" | "quick-match";
 }
 
+/** How busy Career is; usualWait in seconds, null when nobody has been matched yet */
+export interface LobbyInfo {
+  online: number;
+  searching: number;
+  usualWait: number | null;
+}
+
 export interface MatchFoundData {
   roomId: string;
   opponent: {
@@ -140,7 +147,10 @@ interface CareerLobbyState {
   disconnect: () => void;
   fetchTiers: (token: string) => void;
   selectTier: (tierId: string) => void;
-  joinQueue: (token: string, anteId: string) => Promise<boolean>;
+  /** Without a stake: "Play", the server searches every stake that suits the player's chips. */
+  joinQueue: (token: string, anteId?: string) => Promise<boolean>;
+  lobbyInfo: LobbyInfo | null;
+  refreshLobbyInfo: (token: string) => void;
   leaveQueue: (token: string) => void;
   startQueuePolling: (token: string) => void;
   stopQueuePolling: () => void;
@@ -231,7 +241,14 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
   gameRoomId: null,
   waitingRooms: [],
   isLoadingWaitingRooms: false,
+  lobbyInfo: null,
   error: null,
+
+  refreshLobbyInfo: (token: string) => {
+    get().socket?.emit("career:lobbyInfo", { token }, (err: unknown, data?: LobbyInfo) => {
+      if (!err && data) set({ lobbyInfo: data });
+    });
+  },
 
   connect: (token: string) => {
     const { socket } = get();
@@ -326,7 +343,7 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     });
 
     newSocket.on("career:roomUpdate", (data: CareerRoomState) => {
-      set({ currentRoom: data, matchFound: null });
+      set({ currentRoom: data, matchFound: null, queueState: null, queueJoinedAt: null });
     });
 
     newSocket.on("career:queueJoined", (data: QueueState & { anteId: string; tierId: string }) => {
@@ -489,7 +506,7 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     set({ selectedTierId: tierId || null, error: null });
   },
 
-  joinQueue: async (token: string, anteId: string): Promise<boolean> => {
+  joinQueue: async (token: string, anteId?: string): Promise<boolean> => {
     const { socket, selectedTierId, isJoiningQueue, queueState } = get();
     if (!socket?.connected) {
       set({ error: "Not connected to server" });
@@ -518,8 +535,8 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     return withAckTimeout<boolean>(
       (finish) => {
         socket.emit(
-          "career:joinAnte",
-          { token, anteId },
+          anteId ? "career:joinAnte" : "career:play",
+          anteId ? { token, anteId } : { token },
           (err: unknown, data?: unknown) => {
             const parsed = parseSocketAck<
               QueueState & { anteId?: string; tierId?: string; matched?: boolean }

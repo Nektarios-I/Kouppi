@@ -15,7 +15,9 @@ import { getAnteOptionById, CAREER_TIERS, canAffordAnte, type AnteTier, type Ant
 import type { MatchFound } from "./queue.js";
 import { runSafely } from "../security/socketGuard.js";
 import {
-  calculateMultiplayerTrophyChange,
+  calculateTrophyChange,
+  countPairMatches,
+  rankedShare,
   calculateNewRating,
   completeMatch,
   createMatch,
@@ -46,9 +48,9 @@ import { CAREER_TABLE_DECK_POLICY } from "../config/deckRules.js";
 
 /** Career ranked waiting / Quick Match tables are 1v1. */
 const MAX_PLAYERS_PER_ROOM = 2;
-/** Production default: 60s after both players Ready. */
-let AUTO_START_DELAY_MS = 60_000;
-const DEFAULT_AUTO_START_DELAY_MS = 60_000;
+/** 60 seconds after both players are ready; browser tests use a shorter time. */
+const DEFAULT_AUTO_START_DELAY_MS = (Number(process.env.CAREER_COUNTDOWN_SECONDS) || 60) * 1000;
+let AUTO_START_DELAY_MS = DEFAULT_AUTO_START_DELAY_MS;
 const CAREER_ROOM_PREFIX = "career-";
 
 function safePublicCosmetics(userId: string) {
@@ -956,30 +958,33 @@ function settleMatch(careerRoom: CareerRoom, first: CareerPlayerResult, second: 
     const winnerBalance = creditBankroll(first.userId, chips);
     const loserBalance = creditBankroll(second.userId, -chips);
 
+    // Reduced or no ranking change for very unequal players and for pairs who keep meeting.
+    const share = rankedShare(
+      winner.account.rating,
+      loser.account.rating,
+      countPairMatches(first.userId, second.userId, Date.now() - 24 * 60 * 60 * 1000)
+    );
+
     const applyRating = (
       result: CareerPlayerResult,
       me: ReturnType<typeof seat>,
       opponent: ReturnType<typeof seat>,
-      score: number,
-      placement: number
+      score: number
     ) => {
-      // Performance score: 0-1, from chips won relative to the ante
-      const maxPossibleWin = careerRoom.ante * 2 * 10;
-      const performance = Math.max(0, Math.min(1, (result.chipsWon + maxPossibleWin / 2) / maxPossibleWin));
-      const trophyChange = isDraw
-        ? 0
-        : calculateMultiplayerTrophyChange(me.player.rating, performance, placement, 2);
+      const mine = me.account.rating;
+      const theirs = opponent.account.rating;
+      const trophies = isDraw ? 0 : calculateTrophyChange(mine, theirs, score === 1);
       // updateRatingAndTrophies expects a rating *delta*, not an absolute rating.
-      const delta = calculateNewRating(me.player.rating, opponent.player.rating, score) - me.player.rating;
-      const after = updateRatingAndTrophies(result.userId, delta, trophyChange);
+      const delta = calculateNewRating(mine, theirs, score, me.account.gamesPlayed) - mine;
+      const after = updateRatingAndTrophies(result.userId, Math.round(delta * share), Math.round(trophies * share));
       updateMatchStats(result.userId, score === 1, Math.max(0, result.chipsWon));
       return {
-        rating: after.newRating - me.account.rating,
+        rating: after.newRating - mine,
         trophies: after.newTrophies - me.account.trophies,
       };
     };
-    const winnerChange = applyRating(first, winner, loser, isDraw ? 0.5 : 1, 1);
-    const loserChange = applyRating(second, loser, winner, isDraw ? 0.5 : 0, 2);
+    const winnerChange = applyRating(first, winner, loser, isDraw ? 0.5 : 1);
+    const loserChange = applyRating(second, loser, winner, isDraw ? 0.5 : 0);
 
     const matchId = createMatch({
       player1Id: first.userId,
@@ -1073,7 +1078,7 @@ export function handleMatchFound(match: MatchFound, io: Server): void {
     return;
   }
 
-  const anteOption = resolveMatchAnte(match.player1.anteId, match.player2.anteId, user1, user2);
+  const anteOption = resolveMatchAnte(match.anteId, match.anteId, user1, user2);
   if (!anteOption) {
     console.error("[Career] No valid ante option found for match");
     io.to(match.player1.socketId).emit("career:error", {

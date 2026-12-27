@@ -137,37 +137,25 @@ export function isMatchmakingCompatible(
   waitTime1: number,
   waitTime2: number
 ): boolean {
-  const range1 = getMatchmakingRange(waitTime1);
-  const range2 = getMatchmakingRange(waitTime2);
-  const diff = Math.abs(rating1 - rating2);
-  
-  // Standard compatibility: both players must have expanded their range enough
-  if (diff <= range1 && diff <= range2) {
-    return true;
-  }
-  
-  // Fallback 1: After 15 seconds, expand range to ±250 (beyond normal expansion)
-  if (waitTime1 >= 15 || waitTime2 >= 15) {
-    const expandedRange = 250;
-    if (diff <= expandedRange) {
-      return true;
-    }
-  }
-  
-  // Fallback 2: After 30 seconds, allow cross-tier matching (±1 tier ~200 rating)
-  if (waitTime1 >= 30 || waitTime2 >= 30) {
-    const crossTierRange = 400; // ~2 tiers
-    if (diff <= crossTierRange) {
-      return true;
-    }
-  }
-  
-  // Fallback 3: After 45 seconds, "quick match" mode - accept any opponent
-  if (waitTime1 >= 45 || waitTime2 >= 45) {
-    return true;
-  }
-  
-  return false;
+  // The newer player decides: someone who has just arrived should first get a fair opponent.
+  const waited = Math.min(waitTime1, waitTime2);
+  if (waited >= 45) return true;
+  let range = getMatchmakingRange(waited);
+  if (waited >= 15) range = Math.max(range, 250);
+  if (waited >= 30) range = Math.max(range, 400);
+  return Math.abs(rating1 - rating2) <= range;
+}
+
+/** Ratings further apart than this: the match is for chips only. */
+export const MAX_RANKED_GAP = 400;
+
+/**
+ * How much of the ranking change counts, from 1 (all) to 0 (none).
+ * Friends playing each other all day must not climb by it.
+ */
+export function rankedShare(ratingA: number, ratingB: number, earlierMatchesToday: number): number {
+  if (Math.abs(ratingA - ratingB) > MAX_RANKED_GAP) return 0;
+  return [1, 1, 0.5, 0.25][earlierMatchesToday] ?? 0;
 }
 
 /**
@@ -184,38 +172,3 @@ export function calculateNewRating(
   const change = Math.round(k * (score - expected));
   return playerRating + change;
 }
-
-/**
- * Calculate trophy change for multiplayer games
- * Based on placement and performance in a multi-player game
- */
-export function calculateMultiplayerTrophyChange(
-  playerRating: number,
-  performanceScore: number, // 0-1 based on chips won
-  placement: number,
-  totalPlayers: number
-): number {
-  // Base trophy change: 1st = +40, 2nd = +20, 3rd = +5, 4th+ = -10 to -30
-  let baseTrophies: number;
-  
-  if (placement === 1) {
-    baseTrophies = 40;
-  } else if (placement === 2) {
-    baseTrophies = 20;
-  } else if (placement === 3) {
-    baseTrophies = 5;
-  } else if (placement === totalPlayers) {
-    baseTrophies = -30;
-  } else {
-    // Middle placements: interpolate between +5 and -30
-    const ratio = (placement - 3) / (totalPlayers - 3);
-    baseTrophies = Math.round(5 - (35 * ratio));
-  }
-  
-  // Adjust based on performance score (chips won)
-  // Good performance can add up to +10, poor can subtract up to -10
-  const performanceAdjustment = Math.round((performanceScore - 0.5) * 20);
-  
-  return baseTrophies + performanceAdjustment;
-}
-
