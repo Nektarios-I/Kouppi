@@ -116,8 +116,8 @@ export function GameLog({ entries, maxVisible = 15 }: GameLogProps) {
 
 export function NextTurnButton({ onClick }: { onClick: () => void }) {
   return (
-    <div className="flex justify-center mb-4">
-      <HudButton variant="primary" size="lg" onClick={onClick}>
+    <div className="game-action-next">
+      <HudButton variant="primary" size="lg" fullWidth onClick={onClick}>
         Next Turn →
       </HudButton>
     </div>

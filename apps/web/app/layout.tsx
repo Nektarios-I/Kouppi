@@ -20,6 +20,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android: the keyboard makes the page shorter instead of covering it.
+  interactiveWidget: "resizes-content",
   themeColor: "#060612",
 };
 

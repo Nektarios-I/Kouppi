@@ -4,6 +4,8 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRemoteGameStore, getPersistedActiveRoom } from "@/store/remoteGameStore";
+import { lastSeatRoom } from "@/lib/lastSeat";
+import { savedGuestName, saveGuest } from "@/lib/guestName";
 import ConnectionStatusBanner from "@/components/game/ConnectionStatusBanner";
 import CreateRoomDialog from "../../components/CreateRoomDialog";
 import { useToast } from "@/components/game/Toast";
@@ -51,6 +53,7 @@ export default function LobbyPage() {
   } = useRemoteGameStore();
 
   const [joinRoomId, setJoinRoomId] = useState("");
+  const [lastSeat, setLastSeat] = useState<string | null>(null);
   const [persistedRoom, setPersistedRoom] = useState<{ code: string; roomId: string } | null>(null);
   const [resuming, setResuming] = useState(false);
   const [spectateSearch, setSpectateSearch] = useState("");
@@ -110,19 +113,19 @@ export default function LobbyPage() {
     if (savedId && savedName) {
       setIdentity(savedId, savedName);
       setLocalName(savedName);
+    } else {
+      setLocalName((typed) => typed || savedGuestName());
     }
   }, [setIdentity, isLoggedIn, user]);
 
   const handleSetName = () => {
     if (!localName.trim()) return;
-    const id = playerId || `player_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    setIdentity(id, localName.trim());
-    sessionStorage.setItem("kouppi_player_id", id);
-    sessionStorage.setItem("kouppi_player_name", localName.trim());
+    setIdentity(saveGuest(localName.trim(), playerId), localName.trim());
   };
 
   useEffect(() => {
     setPersistedRoom(getPersistedActiveRoom());
+    setLastSeat(activeRoomId ? null : lastSeatRoom());
   }, [activeRoomId]);
 
   const handleJoinRoom = async (roomIdOrCode: string, password?: string) => {
@@ -345,6 +348,14 @@ export default function LobbyPage() {
 
       {isLoggedIn() && <FriendsPanel />}
 
+      {lastSeat && !persistedRoom && (
+        <LobbyCard title="Your seat is waiting" icon="↻">
+          <HudButton variant="success" fullWidth onClick={() => router.push(`/join?code=${encodeURIComponent(lastSeat)}`)}>
+            Go back to table {lastSeat}
+          </HudButton>
+        </LobbyCard>
+      )}
+
       {persistedRoom && !activeRoomId && playerName && (
         <LobbyCard title="Resume Game" icon="↻">
           <p className="text-sm text-gray-400 font-ui mb-3">
@@ -465,7 +476,7 @@ export default function LobbyPage() {
                   playerCount: room.playerCount,
                   maxPlayers: room.maxPlayers,
                   isPrivate: room.isPrivate,
-                  hostId: room.hostId,
+                  hostName: room.hostName,
                   presetLabel: room.presetLabel,
                 }}
                 actionLabel="Join"

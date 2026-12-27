@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
+import { lastSeatRoom, takeLastSeat } from "@/lib/lastSeat";
+import { savedGuestName, saveGuest } from "@/lib/guestName";
+import { useAuthStore } from "@/store/authStore";
+import RoomPasswordModal from "@/components/game/RoomPasswordModal";
 import { PreGameShell, PreGameCard } from "@/components/game/LobbyUI";
 import { HudButton } from "@/components/game/HudButton";
 import ConnectionStatusBanner from "@/components/game/ConnectionStatusBanner";
@@ -12,39 +16,51 @@ function JoinContent() {
   const params = useSearchParams();
   const code = (params.get("code") || "").trim().toUpperCase();
 
-  const { connect, connected, playerId, playerName, joinRoom, lastError, clearError } =
-    useRemoteGameStore();
+  const { connect, connected, joinRoom, setIdentity, lastError, clearError } = useRemoteGameStore();
+  const { isLoggedIn, user } = useAuthStore();
   const [joining, setJoining] = useState(false);
   const [localName, setLocalName] = useState("");
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const tried = useRef(false);
 
   useEffect(() => {
     connect();
   }, [connect]);
 
+  const join = useCallback(
+    async (name: string, withPassword?: string) => {
+      if (isLoggedIn() && user) setIdentity(user.id, user.username);
+      else setIdentity(saveGuest(name), name);
+
+      setJoining(true);
+      clearError();
+      const result = await joinRoom(code, withPassword);
+      setJoining(false);
+
+      if (result.success) {
+        router.replace(`/room/${encodeURIComponent(code)}`);
+      } else if (result.code === "wrong_password") {
+        clearError();
+        setNeedsPassword(true);
+        setPasswordError(withPassword ? "Incorrect password" : null);
+      } else {
+        setNeedsPassword(false);
+      }
+    },
+    [clearError, code, isLoggedIn, joinRoom, router, setIdentity, user]
+  );
+
+  // Someone we know goes straight to the table.
   useEffect(() => {
-    const saved = sessionStorage.getItem("kouppi_player_name");
-    if (saved) setLocalName(saved);
-  }, []);
-
-  const handleJoin = async () => {
-    if (!code) return;
-    if (!localName.trim()) return;
-
-    const id =
-      playerId || `player_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    useRemoteGameStore.getState().setIdentity(id, localName.trim());
-    sessionStorage.setItem("kouppi_player_id", id);
-    sessionStorage.setItem("kouppi_player_name", localName.trim());
-
-    setJoining(true);
-    clearError();
-    const result = await joinRoom(code);
-    setJoining(false);
-
-    if (result.success) {
-      router.push(`/room/${encodeURIComponent(code)}`);
-    }
-  };
+    if (!code || !connected || tried.current) return;
+    tried.current = true;
+    if (lastSeatRoom() === code) takeLastSeat();
+    const name = isLoggedIn() && user ? user.username : savedGuestName();
+    setLocalName((typed) => typed || name);
+    if (name) void join(name);
+  }, [code, connected, isLoggedIn, join, user]);
 
   if (!code) {
     return (
@@ -69,7 +85,9 @@ function JoinContent() {
           className="lobby-input w-full mb-4 font-ui"
           placeholder="Your name"
           value={localName}
+          aria-label="Your name"
           onChange={(e) => setLocalName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && connected && localName.trim() && join(localName.trim())}
           maxLength={24}
         />
         {lastError && (
@@ -81,7 +99,7 @@ function JoinContent() {
           variant="success"
           fullWidth
           disabled={!connected || !localName.trim() || joining}
-          onClick={handleJoin}
+          onClick={() => join(localName.trim())}
         >
           {joining ? "Joining…" : "Join Room"}
         </HudButton>
@@ -89,6 +107,17 @@ function JoinContent() {
           Back to Lobby
         </HudButton>
       </PreGameCard>
+      {needsPassword && (
+        <RoomPasswordModal
+          roomId={code}
+          password={password}
+          error={passwordError}
+          loading={joining}
+          onPasswordChange={setPassword}
+          onSubmit={() => join(localName.trim(), password.trim())}
+          onCancel={() => setNeedsPassword(false)}
+        />
+      )}
     </PreGameShell>
   );
 }

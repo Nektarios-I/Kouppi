@@ -27,7 +27,7 @@ export default function EmotePanel() {
     EMOTE_CATEGORIES.find((cat) => cat.id === activeCategory) || EMOTE_CATEGORIES[0];
 
   return (
-    <div className="fixed bottom-4 left-4 z-50">
+    <div className="emote-corner">
       <button
         type="button"
         onClick={() => {
@@ -36,8 +36,10 @@ export default function EmotePanel() {
         }}
         className="emote-fab"
         title="Send Emote"
+        aria-label="Send a reaction"
+        aria-expanded={isOpen}
       >
-        <span className="text-3xl">😀</span>
+        <span className="text-2xl">😀</span>
       </button>
 
       {isOpen && (

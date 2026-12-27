@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-RAW = Path(__file__).resolve().parents[1] / "apps/web/public/assets/players-display_raw"
+RAW = Path(__file__).resolve().parents[1] / "assets-source/avatar-sheets"
 OUT = Path(__file__).resolve().parents[1] / "apps/web/public/assets/avatars"
 
 # Clean professional sheets only (skip ornate cultural sheet for small-UI readability)
@@ -65,7 +65,7 @@ def fit_square(im: Image.Image, size: int = SIZE) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in OUT.glob("portrait-*.png"):
+    for old in OUT.glob("portrait-*.webp"):
         old.unlink()
 
     idx = 1
@@ -85,8 +85,8 @@ def main() -> None:
                 cut = crop_content(remove_green(cell), pad=6)
                 final = fit_square(cut)
                 avatar_id = f"portrait-{idx:02d}"
-                path = OUT / f"{avatar_id}.png"
-                final.save(path, optimize=True)
+                path = OUT / f"{avatar_id}.webp"
+                final.save(path, quality=82, method=6)
                 opaque = int((np.asarray(final.split()[-1]) > 20).sum())
                 print(f"{avatar_id}: {path.stat().st_size // 1024}KB opaque_px={opaque}")
                 idx += 1

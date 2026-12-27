@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useRemoteGameStore, type AvatarConfig } from "@/store/remoteGameStore";
+import { lastSeatRoom, takeLastSeat } from "@/lib/lastSeat";
+import { saveGuest } from "@/lib/guestName";
 import { useAuthStore } from "@/store/authStore";
 import dynamic from "next/dynamic";
 import Chat from "../../../components/Chat";
@@ -133,6 +135,8 @@ export default function RoomPage() {
     // Career games must use the authenticated user id (server seats by userId).
     // Do not fall back to a casual multiplayer sessionStorage identity.
     if (isCareerGame) return;
+    // The phone closed the app in the middle of this game: take the same seat again.
+    if (!sessionStorage.getItem("kouppi_player_id") && lastSeatRoom() === decodedRoomId) takeLastSeat();
     const savedId = sessionStorage.getItem("kouppi_player_id");
     const savedName = sessionStorage.getItem("kouppi_player_name");
     if (savedId && savedName) {
@@ -140,7 +144,7 @@ export default function RoomPage() {
       setLocalName(savedName);
     }
     setAvatar(loadPlayerAvatarPreference());
-  }, [isLoggedIn, user, setIdentity, setAvatar, isCareerGame]);
+  }, [isLoggedIn, user, setIdentity, setAvatar, isCareerGame, decodedRoomId]);
 
   const attemptJoin = useCallback(
     async (password?: string) => {
@@ -227,10 +231,7 @@ export default function RoomPage() {
 
   const handleSetName = () => {
     if (!localName.trim()) return;
-    const id = playerId || `player_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    setIdentity(id, localName.trim());
-    sessionStorage.setItem("kouppi_player_id", id);
-    sessionStorage.setItem("kouppi_player_name", localName.trim());
+    setIdentity(saveGuest(localName.trim(), playerId), localName.trim());
 
     if (!playerAvatar) {
       const newAvatar = getDefaultAvatar();
@@ -314,8 +315,10 @@ export default function RoomPage() {
   const handleCopyLink = () => {
     const code = roomCode || decodedRoomId;
     const url = `${window.location.origin}/join?code=${encodeURIComponent(code)}`;
-    navigator.clipboard.writeText(url);
-    showToast("Invite link copied", "success");
+    navigator.clipboard.writeText(url).then(
+      () => showToast("Invite link copied", "success"),
+      () => showToast(`Could not copy. Tell your friends the code: ${code}`, "warning")
+    );
   };
 
   const handleSetReady = async (ready: boolean) => {
@@ -419,17 +422,14 @@ export default function RoomPage() {
   if (gameStarted && state) {
     return (
       <>
-        <MultiplayerTable />
-        <Chat />
-        {!isSpectator && <EmotePanel />}
-        {isSpectator && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2">
-            <span className="hud-badge hud-badge-live text-sm px-4 py-2">Spectating</span>
-            <HudButton variant="ghost" size="sm" onClick={handleLeave}>
-              Leave
-            </HudButton>
-          </div>
-        )}
+        <MultiplayerTable
+          corner={
+            <>
+              <Chat collapsed />
+              {!isSpectator && <EmotePanel />}
+            </>
+          }
+        />
       </>
     );
   }
@@ -514,8 +514,8 @@ export default function RoomPage() {
           roomConfig
             ? `${roomConfig.deckCount ?? 1} deck${(roomConfig.deckCount ?? 1) > 1 ? "s" : ""} · ${
                 roomConfig.shufflePolicy === "CONTINUOUS_SHOE"
-                  ? "Continuous Shoe"
-                  : "Fresh Deck Every Round"
+                  ? "cards stay out until few are left"
+                  : "fresh deck every round"
               } · Ante ${roomConfig.ante}${
                 roomConfig.anteProgression
                   ? ` · ${
@@ -530,7 +530,7 @@ export default function RoomPage() {
             : null
         }
       />
-      <Chat />
+      <Chat collapsed />
 
       {showPasswordModal && (
         <RoomPasswordModal

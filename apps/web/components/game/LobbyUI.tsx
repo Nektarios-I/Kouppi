@@ -141,7 +141,7 @@ export interface RoomRowData {
   playerCount: number;
   maxPlayers: number;
   isPrivate?: boolean;
-  hostId?: string;
+  hostName?: string;
   spectatorCount?: number;
   presetLabel?: string;
   live?: boolean;
@@ -192,9 +192,9 @@ export function RoomRow({
             {room.spectatorCount !== undefined && room.spectatorCount > 0 && (
               <span className="text-purple-300">{room.spectatorCount} watching</span>
             )}
-            {room.hostId && (
+            {room.hostName && (
               <span className="text-gray-500 truncate max-w-[120px]">
-                Host {room.hostId.slice(0, 8)}…
+                Host {room.hostName}
               </span>
             )}
           </div>

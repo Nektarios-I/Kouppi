@@ -158,25 +158,6 @@ export default function CreateRoomDialog({
 
           <LobbyField
             label={fieldLabel(
-              "Room code",
-              "Share this code with friends so they can join your room directly."
-            )}
-          >
-            <div className="flex gap-2">
-              <LobbyInput
-                value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
-                maxLength={8}
-                className="font-display tracking-widest text-lg"
-              />
-              <HudButton variant="ghost" size="sm" onClick={() => setRoomCode(generateClientCode())}>
-                New
-              </HudButton>
-            </div>
-          </LobbyField>
-
-          <LobbyField
-            label={fieldLabel(
               "Password (optional)",
               "Add a password if you want only invited players to get in."
             )}
@@ -196,6 +177,28 @@ export default function CreateRoomDialog({
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
+            </div>
+          </LobbyField>
+
+          <details className="settings-advanced !mt-0">
+            <summary>Advanced</summary>
+            <div className="space-y-4 pt-3">
+          <LobbyField
+            label={fieldLabel(
+              "Room code",
+              "Share this code with friends so they can join your room directly."
+            )}
+          >
+            <div className="flex gap-2">
+              <LobbyInput
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
+                maxLength={8}
+                className="font-display tracking-widest text-lg"
+              />
+              <HudButton variant="ghost" size="sm" onClick={() => setRoomCode(generateClientCode())}>
+                New
+              </HudButton>
             </div>
           </LobbyField>
 
@@ -260,12 +263,12 @@ export default function CreateRoomDialog({
 
           <LobbyField
             label={fieldLabel(
-              "Number of Decks",
-              "Choose how many full decks are mixed together. More decks makes the shoe last longer."
+              "Number of decks",
+              "Choose how many full decks are mixed together. More decks last longer before a shuffle."
             )}
           >
             <select
-              aria-label="Number of Decks"
+              aria-label="Number of decks"
               className="game-action-bet-input w-full text-gray-100 !bg-black/40 border-white/15 py-2 rounded-xl px-3"
               value={config.deckCount ?? 1}
               onChange={(e) =>
@@ -281,13 +284,13 @@ export default function CreateRoomDialog({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">Choose how many full decks are combined into the shoe.</p>
+            <p className="text-xs text-gray-500 mt-1">Choose how many full decks are mixed together.</p>
           </LobbyField>
 
           <LobbyField
             label={fieldLabel(
-              "Deck Handling",
-              "Choose whether every round starts fresh or the table keeps using the same shoe until it runs low."
+              "Shuffling",
+              "Choose whether every round starts fresh or the table keeps using the same cards until few are left."
             )}
           >
             <div className="space-y-2">
@@ -303,13 +306,13 @@ export default function CreateRoomDialog({
                 />
                 <span>
                   <span className="flex items-center gap-2">
-                    <span className="block">Fresh Deck Every Round</span>
-                    <InfoTooltip label="About Fresh Deck Every Round">
-                      All cards go back in and the shoe is shuffled again before the next round starts.
+                    <span className="block">Fresh deck every round</span>
+                    <InfoTooltip label="About a fresh deck">
+                      All cards go back in and are shuffled before the next round.
                     </InfoTooltip>
                   </span>
                   <span className="text-xs text-gray-500">
-                    All cards return to the shoe and are shuffled before each new round.
+                    All cards go back and are shuffled before each round.
                   </span>
                 </span>
               </label>
@@ -325,13 +328,13 @@ export default function CreateRoomDialog({
                 />
                 <span>
                   <span className="flex items-center gap-2">
-                    <span className="block">Continuous Shoe</span>
-                    <InfoTooltip label="About Continuous Shoe">
-                      Used cards stay out, and the table reshuffles only when the shoe is getting too low.
+                    <span className="block">Keep going until cards run low</span>
+                    <InfoTooltip label="About using the same cards">
+                      Used cards stay out until few cards are left. Then all are shuffled again.
                     </InfoTooltip>
                   </span>
                   <span className="text-xs text-gray-500">
-                    Played cards stay out until the shoe needs reshuffling.
+                    Played cards stay out until few cards are left.
                   </span>
                 </span>
               </label>
@@ -370,6 +373,8 @@ export default function CreateRoomDialog({
               </InfoTooltip>
             </span>
           </label>
+            </div>
+          </details>
         </div>
 
         <div className="game-modal-footer game-modal-actions">

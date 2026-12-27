@@ -223,7 +223,8 @@ const DEFAULT_TURN_TIMEOUT = 30;
 // Max consecutive AFKs before auto-kick
 const MAX_AFK_COUNT = 2;
 /** Grace period before removing a disconnected player from a room */
-export const RECONNECT_GRACE_MS = 45_000;
+// Long enough to answer a call or unlock a phone.
+export const RECONNECT_GRACE_MS = 120_000;
 
 /** Intents that clients may send; system flow is server-only */
 export const CLIENT_INTENT_TYPES = new Set(["pass", "bet", "kouppi", "shistri"]);
@@ -865,6 +866,7 @@ export function roomsInfo(): Array<{
   maxPlayers: number;
   started: boolean;
   hostId?: string;
+  hostName?: string;
   spectatorsAllowed?: boolean;
   spectatorCount?: number;
   isPrivate?: boolean;
@@ -884,6 +886,7 @@ export function roomsInfo(): Array<{
       maxPlayers: r.maxPlayers,
       started: !!r.state && r.started === true,
       hostId: r.hostId,
+      hostName: r.players.find((p) => p.id === r.hostId)?.name,
       spectatorsAllowed: r.config.spectatorsAllowed ?? true,
       spectatorCount: r.spectators?.length ?? 0,
       isPrivate: !!r.passwordHash,
@@ -1059,6 +1062,8 @@ export function incrementAfkCount(id: string, playerId: string): number {
   
   const player = room.players.find(p => p.id === playerId);
   if (player) {
+    // Away players keep their seat until the reconnect time runs out; their turns just pass.
+    if (player.disconnectedAt) return player.afkCount || 0;
     player.afkCount = (player.afkCount || 0) + 1;
     return player.afkCount;
   }

@@ -16,6 +16,7 @@ const mockSocket = {
   },
   removeAllListeners: vi.fn(),
   disconnect: vi.fn(),
+  connect: vi.fn(),
   emit: emitMock,
 };
 
@@ -40,6 +41,15 @@ describe("remoteGameStore fixes", () => {
       playersInRoom: [],
       state: null,
     });
+  });
+
+  it("opens only one connection when two parts of the page connect at the same time", async () => {
+    const { io } = await import("socket.io-client");
+    mockSocket.connected = false; // still connecting
+    useRemoteGameStore.getState().connect();
+    useRemoteGameStore.getState().connect();
+    mockSocket.connected = true;
+    expect(io).toHaveBeenCalledTimes(1);
   });
 
   it("re-joins room on socket reconnect", async () => {

@@ -9,7 +9,7 @@ test.describe("KOUPPI smoke E2E", () => {
   test("Single Player shows configuration dialog on entry (E2E1 smoke)", async ({ page }) => {
     await page.goto("/play/single");
     // Settings dialog should appear for a fresh session
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "Play against bots" })).toBeVisible({ timeout: 15_000 });
   });
 
   test("Career page opens auth UI (E2E3 smoke — no live server required for modal)", async ({ page }) => {

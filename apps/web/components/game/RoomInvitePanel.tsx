@@ -25,8 +25,9 @@ export default function RoomInvitePanel({
           url: joinUrl,
         });
         return;
-      } catch {
-        // fall through to copy
+      } catch (e) {
+        // Closing the share sheet is not a request to copy.
+        if ((e as Error)?.name === "AbortError") return;
       }
     }
     onCopyLink();
@@ -40,15 +41,15 @@ export default function RoomInvitePanel({
           {roomCode}
         </p>
       </div>
+      <HudButton variant="success" size="lg" fullWidth onClick={handleShare}>
+        Share invite link
+      </HudButton>
       <div className="flex gap-2">
-        <LobbyInput readOnly value={joinUrl} className="flex-1 text-xs sm:text-sm" />
+        <LobbyInput readOnly aria-label="Invite link" value={joinUrl} className="flex-1 text-xs sm:text-sm" />
         <HudButton variant="bet" size="sm" onClick={onCopyLink}>
           Copy
         </HudButton>
       </div>
-      <HudButton variant="ghost" size="sm" fullWidth onClick={handleShare}>
-        Share invite
-      </HudButton>
     </div>
   );
 }

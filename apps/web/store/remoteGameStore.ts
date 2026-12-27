@@ -6,6 +6,15 @@ import { connectionProblem, getServerUrl } from "@/lib/serverUrl";
 import type { PublicGameState } from "@kouppi/game-core";
 import { SHISTRI_DEFAULT_MIN_CHIP, SHISTRI_DEFAULT_PERCENT } from "@kouppi/game-core";
 import { formatSocketError } from "@/lib/errorMessages";
+import {
+  copySeat,
+  forgetLastSeat,
+  SESSION_JOIN_TOKEN_KEY,
+  SESSION_ROOM_ID_KEY,
+  SESSION_ROOM_KEY,
+  SESSION_SPECTATOR_KEY,
+} from "@/lib/lastSeat";
+import { checkOnReturn } from "@/lib/keepAlive";
 import { isPlayerMuted } from "@/lib/mutedPlayers";
 import { useAuthStore } from "@/store/authStore";
 
@@ -35,6 +44,7 @@ export type RoomInfo = {
   maxPlayers: number;
   started: boolean;
   hostId?: string;
+  hostName?: string;
   spectatorsAllowed?: boolean;
   spectatorCount?: number;
   isPrivate?: boolean;
@@ -68,10 +78,6 @@ export type AvatarConfig = {
   id: string;
 };
 
-const SESSION_ROOM_KEY = "kouppi_active_room_code";
-const SESSION_ROOM_ID_KEY = "kouppi_active_room_id";
-const SESSION_SPECTATOR_KEY = "kouppi_active_room_spectator";
-const SESSION_JOIN_TOKEN_KEY = "kouppi_join_session_token";
 
 let joinRoomInFlight: Promise<{ success: boolean; error?: string; code?: string }> | null = null;
 let joinSpectatorInFlight: Promise<{ success: boolean; error?: string; code?: string }> | null = null;
@@ -79,6 +85,7 @@ let joinSpectatorInFlight: Promise<{ success: boolean; error?: string; code?: st
 function persistJoinSessionToken(token: string) {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.setItem(SESSION_JOIN_TOKEN_KEY, token);
+  copySeat();
 }
 
 function getPersistedJoinSessionToken(): string | null {
@@ -103,6 +110,7 @@ function clearActiveRoomSession() {
   sessionStorage.removeItem(SESSION_ROOM_KEY);
   sessionStorage.removeItem(SESSION_ROOM_ID_KEY);
   sessionStorage.removeItem(SESSION_SPECTATOR_KEY);
+  if (getPersistedJoinSessionToken()) forgetLastSeat();
   clearJoinSessionToken();
 }
 
@@ -287,8 +295,10 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     const existingSocket = get().socket;
     if (existingSocket?.connected) return;
     if (existingSocket) {
-      existingSocket.removeAllListeners();
-      existingSocket.disconnect();
+      // Still connecting or reconnecting: keep it. A second one would join the room
+      // twice, and the server would not know which of them is the player.
+      existingSocket.connect();
+      return;
     }
     
     const s = io(serverUrl, {
@@ -296,11 +306,12 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       reconnection: true,
       reconnectionAttempts: Infinity, // a sleeping server needs about a minute
       reconnectionDelay: 500,
+      reconnectionDelayMax: 3000,
       // Match Career lobby: allow polling fallback (websocket-only breaks some hosts / proxies).
       transports: ["websocket", "polling"],
     });
 
-    set({ connectionStatus: "connecting" });
+    set({ socket: s, connectionStatus: "connecting" });
     
     s.on("connect", () => {
       set({ socket: s, connected: true, connectionStatus: "connected", lastError: null });
@@ -312,7 +323,8 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
 
     s.io.on("reconnect", () => {
-      set({ connectionStatus: "connected", connected: true });
+      // An action sent just before the connection dropped will get no answer.
+      set({ connectionStatus: "connected", connected: true, pendingIntent: null });
       const { roomId, playerId, playerName, isSpectator } = get();
       if (!roomId || !playerId || !playerName) return;
 
@@ -337,18 +349,6 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       void attemptRejoin();
     });
 
-    if (typeof document !== "undefined") {
-      const onVisibility = () => {
-        if (document.visibilityState !== "visible") return;
-        const sock = get().socket;
-        if (sock && !sock.connected) {
-          set({ connectionStatus: "reconnecting" });
-          sock.connect();
-        }
-      };
-      document.addEventListener("visibilitychange", onVisibility);
-    }
-    
     s.on("disconnect", () => set({ connected: false, connectionStatus: "reconnecting" }));
     
     s.on("state", (snapshot: any) => {
@@ -1344,6 +1344,8 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
   },
 }));
+
+checkOnReturn(() => useRemoteGameStore.getState().socket);
 
 /**
  * After signing out, an account's ID must not be reused for guest play: the server

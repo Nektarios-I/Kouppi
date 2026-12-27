@@ -671,7 +671,10 @@ export function createKouppiServer(opts?: {
 
         // Career seats are assigned when the match starts; see subscribeCareerRoom.
         if (refusedInCareer(existingRoom, cb)) return;
-        if (!verifyPrivateRoomAccess(existingRoom, data.password, cb)) return;
+        const returning =
+          !!data.joinSessionToken &&
+          data.joinSessionToken === getPlayerJoinSessionToken(existingRoom.id, data.player.id);
+        if (!returning && !verifyPrivateRoomAccess(existingRoom, data.password, cb)) return;
 
         const playerName = sanitizeDisplayName(data.player.name);
         if (!playerName) {
@@ -683,8 +686,7 @@ export function createKouppiServer(opts?: {
           { id: data.player.id, name: playerName, avatar: data.player.avatar },
           data.authToken,
           !!opts?.skipCareerDatabase,
-          !!data.joinSessionToken &&
-            data.joinSessionToken === getPlayerJoinSessionToken(existingRoom.id, data.player.id)
+          returning
         );
         if ("error" in playerResolved) {
           const err = identityError(playerResolved.error);
@@ -1707,7 +1709,10 @@ export function createKouppiServer(opts?: {
           return;
         }
 
-        if (!verifyPrivateRoomAccess(room, data.password, cb)) return;
+        const returning =
+          !!data.joinSessionToken &&
+          data.joinSessionToken === getSpectatorJoinSessionToken(room.id, spectator.id);
+        if (!returning && !verifyPrivateRoomAccess(room, data.password, cb)) return;
 
         const spectatorName = sanitizeDisplayName(spectator.name);
         if (!spectatorName) {
@@ -1720,8 +1725,7 @@ export function createKouppiServer(opts?: {
           { id: spectator.id, name: spectatorName, avatar: spectator.avatar },
           data.authToken,
           !!opts?.skipCareerDatabase,
-          !!data.joinSessionToken &&
-            data.joinSessionToken === getSpectatorJoinSessionToken(room.id, spectator.id)
+          returning
         );
         if ("error" in spectatorResolved) {
           const err = identityError(spectatorResolved.error);

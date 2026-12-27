@@ -73,9 +73,10 @@ export default function Chat({ collapsed = false }: { collapsed?: boolean }) {
           setIsOpen(true);
         }}
         className="chat-fab"
+        aria-label={unreadCount > 0 ? `Open chat, ${unreadCount} unread` : "Open chat"}
       >
-        <span className="text-xl">💬</span>
-        <span>Chat</span>
+        <span className="text-xl" aria-hidden="true">💬</span>
+        <span className="chat-fab__label">Chat</span>
         {unreadCount > 0 && (
           <span className="hud-badge hud-badge-gold text-xs py-0.5">
             {unreadCount > 99 ? "99+" : unreadCount}

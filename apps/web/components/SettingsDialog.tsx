@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import TableThemeSelector from "@/components/game/TableThemeSelector";
 import { HudButton } from "@/components/game/HudButton";
 import InfoTooltip from "@/components/game/InfoTooltip";
@@ -20,6 +20,32 @@ export type TableSettings = {
   anteProgression?: import("@kouppi/game-core").AnteProgressionConfig;
 };
 
+const SAVED_KEY = "kouppi_single_settings";
+
+/** The settings of the last game, so one tap starts the same kind of table again. */
+function loadSaved(): Partial<TableSettings> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_KEY) || "{}");
+    const out: Partial<TableSettings> = {};
+    const whole = (v: unknown, min: number, max: number) =>
+      Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+    if (whole(saved.numberBots, 1, 7)) out.numberBots = saved.numberBots;
+    if (["deterministic", "stochastic"].includes(saved.botMode)) out.botMode = saved.botMode;
+    if (["easy", "normal", "hard"].includes(saved.botDifficulty)) out.botDifficulty = saved.botDifficulty;
+    if (whole(saved.startingBankroll, 1, 1_000_000)) out.startingBankroll = saved.startingBankroll;
+    if (whole(saved.ante, 1, 1_000_000)) out.ante = saved.ante;
+    if (typeof saved.shistri === "boolean") out.shistri = saved.shistri;
+    if ([1, 3, 5, 7, 9].includes(saved.deckCount)) out.deckCount = saved.deckCount;
+    if (["RESET_EACH_ROUND", "CONTINUOUS_SHOE"].includes(saved.shufflePolicy)) out.shufflePolicy = saved.shufflePolicy;
+    const p = saved.anteProgression;
+    if (p && typeof p.enabled === "boolean" && ["MULTIPLY", "ADD"].includes(p.strategy) && whole(p.intervalRounds, 1, 1000))
+      out.anteProgression = buildAnteProgressionForm(out.ante ?? 10, p);
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 const inputClass =
   "game-action-bet-input w-full text-gray-100 !bg-black/40 border-white/15 py-2";
 
@@ -29,6 +55,38 @@ function fieldLabel(title: string, help: ReactNode) {
       <span>{title}</span>
       <InfoTooltip label={`What ${title} means`}>{help}</InfoTooltip>
     </>
+  );
+}
+
+function Choices<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <p className="text-sm text-gray-300 mb-2">{label}</p>
+      <div className="choice-row">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            className="choice"
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -54,99 +112,79 @@ export default function SettingsDialog({
       initial?.anteProgression ?? buildAnteProgressionForm(initial?.ante ?? 10),
   });
 
+  useEffect(() => {
+    if (open) setSettings((s) => ({ ...s, ...loadSaved() }));
+  }, [open]);
+
   if (!open) return null;
+
+  const start = () => {
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(settings));
+    } catch {
+      // Private browsing: just play.
+    }
+    onStart(settings);
+  };
 
   return (
     <div className="modal-overlay z-50">
-      <div className="game-modal-panel w-full max-w-xl" role="dialog" aria-modal="true">
+      <div
+        className="game-modal-panel w-full max-w-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="single-title"
+      >
         <div className="game-modal-header !mb-4 !pb-3">
-          <h2 className="font-display text-2xl font-bold text-gold-light tracking-wide">
-            Table Settings
+          <h2 id="single-title" className="font-display text-2xl font-bold text-gold-light tracking-wide">
+            Play against bots
           </h2>
-          <p className="text-gray-400 text-sm font-ui mt-1">Configure your single-player game</p>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4 font-ui">
-          <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
-              {fieldLabel(
-                "Bots",
-                "Choose how many computer players will join your table. More bots means a busier game."
-              )}
-            </span>
-            <input
-              type="number"
-              className={inputClass}
-              min={0}
-              max={7}
-              value={settings.numberBots}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  numberBots: Math.max(0, Math.min(7, Number(e.target.value || 0))),
-                }))
-              }
-            />
-          </label>
+        <div className="space-y-5 font-ui">
+          <Choices
+            label="How many bots"
+            options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
+            value={settings.numberBots}
+            onChange={(numberBots) => setSettings((s) => ({ ...s, numberBots }))}
+          />
+          <Choices
+            label="How good they are"
+            options={[
+              { value: "easy", label: "Easy" },
+              { value: "normal", label: "Normal" },
+              { value: "hard", label: "Hard" },
+            ]}
+            value={settings.botDifficulty}
+            onChange={(botDifficulty) => setSettings((s) => ({ ...s, botDifficulty }))}
+          />
+        </div>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
-              {fieldLabel(
-                "Bot mode",
-                <>
-                  <p><strong>Deterministic:</strong> bots play in a more consistent way.</p>
-                  <p><strong>Stochastic:</strong> bots mix things up more, so their choices can vary from game to game.</p>
-                </>
-              )}
-            </span>
-            <select
-              className={inputClass}
+        <details className="settings-advanced font-ui">
+          <summary>Advanced</summary>
+        <div className="grid md:grid-cols-2 gap-4 pt-3">
+          <div className="md:col-span-2">
+            <Choices
+              label="Bot style"
+              options={[
+                { value: "deterministic", label: "Steady" },
+                { value: "stochastic", label: "Unpredictable" },
+              ]}
               value={settings.botMode}
-              onChange={(e) =>
-                setSettings((s) => ({ ...s, botMode: e.target.value as TableSettings["botMode"] }))
-              }
-            >
-              <option value="deterministic">Deterministic</option>
-              <option value="stochastic">Stochastic</option>
-            </select>
-          </label>
+              onChange={(botMode) => setSettings((s) => ({ ...s, botMode }))}
+            />
+          </div>
 
           <label className="flex flex-col gap-1.5">
             <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
               {fieldLabel(
-                "Difficulty",
-                <>
-                  <p><strong>Easy:</strong> safer, simpler bot play.</p>
-                  <p><strong>Normal:</strong> balanced bot decisions.</p>
-                  <p><strong>Hard:</strong> stronger, more confident bot play.</p>
-                </>
-              )}
-            </span>
-            <select
-              className={inputClass}
-              value={settings.botDifficulty}
-              onChange={(e) =>
-                setSettings((s) => ({
-                  ...s,
-                  botDifficulty: e.target.value as TableSettings["botDifficulty"],
-                }))
-              }
-            >
-              <option value="easy">Easy</option>
-              <option value="normal">Normal</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
-              {fieldLabel(
-                "Bankroll",
+                "Starting chips",
                 "This is how many chips each player starts with at the table."
               )}
             </span>
             <input
               type="number"
+              inputMode="numeric"
               className={inputClass}
               min={1}
               value={settings.startingBankroll}
@@ -168,6 +206,7 @@ export default function SettingsDialog({
             </span>
             <input
               type="number"
+              inputMode="numeric"
               className={inputClass}
               min={1}
               value={settings.ante}
@@ -217,8 +256,8 @@ export default function SettingsDialog({
           <label className="flex flex-col gap-1.5">
             <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
               {fieldLabel(
-                "Number of Decks",
-                "Choose how many full decks are mixed together in the shoe. More decks means a larger card pool."
+                "Number of decks",
+                "Choose how many full decks are mixed together. More decks means a larger card pool."
               )}
             </span>
             <select
@@ -237,14 +276,14 @@ export default function SettingsDialog({
                 </option>
               ))}
             </select>
-            <span className="text-xs text-gray-500">Choose how many full decks are combined into the shoe.</span>
+            <span className="text-xs text-gray-500">Choose how many full decks are mixed together.</span>
           </label>
 
           <div className="flex flex-col gap-2">
             <span className="flex items-center gap-2 text-xs text-gray-400 uppercase tracking-wide">
               {fieldLabel(
-                "Deck Handling",
-                "Choose whether cards come back every round or stay out until the shoe is reshuffled."
+                "Shuffling",
+                "Choose whether cards come back every round or stay out until few are left."
               )}
             </span>
             <label className="flex items-start gap-2 text-sm text-gray-300">
@@ -257,13 +296,13 @@ export default function SettingsDialog({
               />
               <span>
                 <span className="flex items-center gap-2">
-                  <span className="block">Fresh Deck Every Round</span>
-                  <InfoTooltip label="About Fresh Deck Every Round">
-                    All cards return to the shoe and are shuffled before each new round.
+                  <span className="block">Fresh deck every round</span>
+                  <InfoTooltip label="About Fresh deck every round">
+                    All cards go back and are shuffled before each round.
                   </InfoTooltip>
                 </span>
                 <span className="text-xs text-gray-500">
-                  All cards return to the shoe and are shuffled before each new round.
+                  All cards go back and are shuffled before each round.
                 </span>
               </span>
             </label>
@@ -277,13 +316,13 @@ export default function SettingsDialog({
               />
               <span>
                 <span className="flex items-center gap-2">
-                  <span className="block">Continuous Shoe</span>
-                  <InfoTooltip label="About Continuous Shoe">
-                    Played cards stay out until the shoe needs reshuffling.
+                  <span className="block">Keep going until cards run low</span>
+                  <InfoTooltip label="About Keep going until cards run low">
+                    Played cards stay out until few cards are left.
                   </InfoTooltip>
                 </span>
                 <span className="text-xs text-gray-500">
-                  Played cards stay out until the shoe needs reshuffling.
+                  Played cards stay out until few cards are left.
                 </span>
               </span>
             </label>
@@ -291,9 +330,10 @@ export default function SettingsDialog({
 
           <TableThemeSelector id="settings-table-theme" />
         </div>
+        </details>
 
-        <div className="game-modal-footer flex justify-end">
-          <HudButton variant="primary" size="lg" onClick={() => onStart(settings)}>
+        <div className="game-modal-footer">
+          <HudButton variant="primary" size="lg" fullWidth onClick={start}>
             Start Game
           </HudButton>
         </div>

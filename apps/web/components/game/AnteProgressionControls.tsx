@@ -46,7 +46,7 @@ export function AnteProgressionControls({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={`rounded-lg border px-3 py-1.5 text-xs ${
+          className={`rounded-lg border px-3 min-h-[44px] text-sm ${
             value.enabled &&
             value.strategy === "MULTIPLY" &&
             value.intervalRounds === 5 &&
@@ -60,7 +60,7 @@ export function AnteProgressionControls({
         </button>
         <button
           type="button"
-          className={`rounded-lg border px-3 py-1.5 text-xs ${
+          className={`rounded-lg border px-3 min-h-[44px] text-sm ${
             !value.enabled ? "border-gold/50 bg-gold/10 text-gold-light" : "border-white/10 text-gray-400"
           }`}
           onClick={applyFixed}
@@ -69,10 +69,10 @@ export function AnteProgressionControls({
         </button>
         <button
           type="button"
-          className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-gray-400"
+          className="rounded-lg border border-white/10 px-3 min-h-[44px] text-sm text-gray-400"
           onClick={() => setAdvanced((v) => !v)}
         >
-          {advanced ? "Hide advanced" : "Advanced"}
+          {advanced ? "Hide details" : "Change details"}
         </button>
       </div>
       <p className="text-xs text-gray-500">{formatAnteProgressionSummary({ ...value, startingAnte })}</p>
@@ -86,10 +86,10 @@ export function AnteProgressionControls({
               checked={value.enabled}
               onChange={(e) => onChange({ ...value, enabled: e.target.checked, startingAnte })}
             />
-            Enable progression
+            Raise the ante as you play
           </label>
           <label className="flex flex-col gap-1 text-xs text-gray-400 uppercase tracking-wide">
-            Interval (rounds)
+            Every how many rounds
             <input
               type="number"
               min={1}
@@ -105,7 +105,7 @@ export function AnteProgressionControls({
             />
           </label>
           <label className="flex flex-col gap-1 text-xs text-gray-400 uppercase tracking-wide">
-            Strategy
+            How it rises
             <select
               className={inputClass}
               value={value.strategy}
@@ -117,13 +117,13 @@ export function AnteProgressionControls({
                 })
               }
             >
-              <option value="MULTIPLY">Multiply</option>
-              <option value="ADD">Add</option>
+              <option value="MULTIPLY">Multiply it</option>
+              <option value="ADD">Add to it</option>
             </select>
           </label>
           {value.strategy === "MULTIPLY" ? (
             <label className="flex flex-col gap-1 text-xs text-gray-400 uppercase tracking-wide">
-              Multiplier
+              Multiply by
               <input
                 type="number"
                 min={1}
@@ -140,7 +140,7 @@ export function AnteProgressionControls({
             </label>
           ) : (
             <label className="flex flex-col gap-1 text-xs text-gray-400 uppercase tracking-wide">
-              Increment
+              Add
               <input
                 type="number"
                 min={0}
@@ -157,7 +157,7 @@ export function AnteProgressionControls({
             </label>
           )}
           <label className="flex flex-col gap-1 text-xs text-gray-400 uppercase tracking-wide">
-            Max ante (optional)
+            Highest ante (optional)
             <input
               type="number"
               min={0}

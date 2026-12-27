@@ -188,6 +188,8 @@ function SinglePlayerTableBody() {
 
   useEffect(() => {
     if (!ready) return;
+    // The effect can run again before the next render; never start or ante twice.
+    if (useGameStore.getState().state !== state) return;
     if (state.phase === "Lobby") {
       dispatch({ type: "startRound" });
       dispatch({ type: "ante" });

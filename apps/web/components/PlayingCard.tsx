@@ -4,13 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRewardStore } from "@/store/rewardStore";
 import { getCardBackClass } from "@/lib/cosmetics";
 
-const SUIT_MAP: Record<string, string> = {
-  S: "S",
-  H: "H",
-  D: "D",
-  C: "C",
-};
-
 const RANK_MAP: Record<number, string> = {
   1: "A",
   2: "2",
@@ -26,8 +19,6 @@ const RANK_MAP: Record<number, string> = {
   12: "Q",
   13: "K",
 };
-
-const CARDS_CDN = "https://cdn.jsdelivr.net/npm/cardsjs@1.1.0/cards";
 
 export type CardSize = "small" | "medium" | "large";
 
@@ -50,16 +41,18 @@ const CENTER_TEXT: Record<CardSize, string> = {
   large: "text-xl sm:text-4xl",
 };
 
+const SUIT_NAMES: Record<string, string> = { S: "spades", H: "hearts", D: "diamonds", C: "clubs" };
+
 function getSuitSymbol(suit: string): string {
   switch (suit.toUpperCase()) {
     case "S":
-      return "♠";
+      return "♠\uFE0E";
     case "H":
-      return "♥";
+      return "♥\uFE0E";
     case "D":
-      return "♦";
+      return "♦\uFE0E";
     case "C":
-      return "♣";
+      return "♣\uFE0E";
     default:
       return suit;
   }
@@ -106,7 +99,7 @@ function CardShell({
   );
 }
 
-function CardFallbackFace({
+function CardFace({
   rankStr,
   suit,
   size,
@@ -135,23 +128,18 @@ function CardFallbackFace({
   const color = isRedSuit(suit) ? "text-red-600" : "text-gray-900";
 
   return (
-    <div className={`absolute inset-0 bg-white font-ui ${color}`}>
-      {/* Top-left index */}
-      <div className={`absolute top-1 left-1.5 leading-none flex flex-col items-center ${CORNER_TEXT[size]}`}>
-        <span className="font-bold">{rankStr}</span>
+    <div
+      className={`playing-card-front absolute inset-0 bg-white font-ui ${color}`}
+      role="img"
+      aria-label={`${rankStr} of ${SUIT_NAMES[suit.toUpperCase()] ?? suit}`}
+    >
+      <span className="playing-card-front__index" aria-hidden="true">
+        <b>{rankStr}</b>
         <span>{getSuitSymbol(suit)}</span>
-      </div>
-      {/* Center pip */}
-      <div className={`absolute inset-0 flex items-center justify-center ${CENTER_TEXT[size]}`}>
+      </span>
+      <span className="playing-card-front__suit" aria-hidden="true">
         {getSuitSymbol(suit)}
-      </div>
-      {/* Bottom-right index (inverted) */}
-      <div
-        className={`absolute bottom-1 right-1.5 leading-none flex flex-col items-center rotate-180 ${CORNER_TEXT[size]}`}
-      >
-        <span className="font-bold">{rankStr}</span>
-        <span>{getSuitSymbol(suit)}</span>
-      </div>
+      </span>
     </div>
   );
 }
@@ -180,40 +168,16 @@ export function PlayingCard({
 }: PlayingCardProps) {
   const equippedBack = useRewardStore((s) => s.state?.equipped?.cardBackId);
   const resolvedBackClass = cardBackClass ?? getCardBackClass(equippedBack);
-  const [imgFailed, setImgFailed] = useState(false);
-  const rankStr = RANK_MAP[rank] || String(rank);
-  const suitStr = SUIT_MAP[suit.toUpperCase()] || "S";
-  const cardFile = faceDown ? "Back" : `${rankStr}${suitStr}`;
-  const cardUrl = `${CARDS_CDN}/${cardFile}.svg`;
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [cardUrl]);
-
-  // Face-down always uses our themed back (never CDN generic back)
-  const showFallback = imgFailed || faceDown;
-
   return (
     <CardShell size={size} highlight={highlight} animate={animate} faceDown={faceDown} className={className}>
-      {!showFallback && (
-        <img
-          src={cardUrl}
-          alt={faceDown ? "Card back" : `${rankStr} of ${suit}`}
-          className="w-full h-full object-cover"
-          draggable={false}
-          onError={() => setImgFailed(true)}
-        />
-      )}
-      {showFallback && (
-        <CardFallbackFace
-          rankStr={rankStr}
-          suit={suit}
-          size={size}
-          faceDown={faceDown}
-          cardBackClass={resolvedBackClass}
-        />
-      )}
-      {!faceDown && !imgFailed && (
+      <CardFace
+        rankStr={RANK_MAP[rank] || String(rank)}
+        suit={suit}
+        size={size}
+        faceDown={faceDown}
+        cardBackClass={resolvedBackClass}
+      />
+      {!faceDown && (
         <div className="absolute inset-0 playing-card-glass-sheen pointer-events-none rounded-[5px]" />
       )}
     </CardShell>

@@ -2,6 +2,7 @@
  * Career Lobby Store — queue-based matchmaking (Sprint 2)
  */
 
+import { checkOnReturn } from "@/lib/keepAlive";
 import { create } from "zustand";
 import { io, Socket } from "socket.io-client";
 import { checkServer, serverIsRestarting } from "@/store/serverStatusStore";
@@ -833,3 +834,5 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     });
   },
 }));
+
+checkOnReturn(() => useCareerLobbyStore.getState().socket);

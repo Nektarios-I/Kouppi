@@ -62,33 +62,40 @@ export const BET_SAFE_CORE: SeatSafeZone = {
 
 const TABLE_CENTER: SeatAnchor = { x: 50, y: 42 };
 /** Fraction along seat→center for bankroll chip stack (closer to seat). */
-const BANKROLL_T = 0.28;
-/** Fraction along seat→center for wager / bet marker. */
-const BET_T = 0.55;
+const BANKROLL_T = 0.32;
+/** Fraction along seat→center for wager / bet marker: stops before the cards. */
+const BET_T = 0.4;
 
 /** Desktop / tablet outer ring (8 slots) — pod centers near the rail */
 const DESKTOP_RING: Array<{ seat: SeatAnchor; edge: SeatEdge }> = [
   { seat: { x: 50, y: 92 }, edge: "bottom" },
   { seat: { x: 12, y: 72 }, edge: "bottom-left" },
-  { seat: { x: 6, y: 42 }, edge: "left" },
+  { seat: { x: 8.5, y: 42 }, edge: "left" },
   { seat: { x: 18, y: 10 }, edge: "top-left" },
   { seat: { x: 50, y: 4 }, edge: "top" },
   { seat: { x: 82, y: 10 }, edge: "top-right" },
-  { seat: { x: 94, y: 42 }, edge: "right" },
+  { seat: { x: 91.5, y: 42 }, edge: "right" },
   { seat: { x: 88, y: 72 }, edge: "bottom-right" },
 ];
 
-/** Mobile outer ring — slightly inset sides; hero lower */
+/**
+ * Phones, upright or on the side. Rows, so nothing can overlap: three seats on top,
+ * then side seats level with the pot, the cards alone, side seats level with the
+ * message, and you at the bottom.
+ */
 const MOBILE_RING: Array<{ seat: SeatAnchor; edge: SeatEdge }> = [
-  { seat: { x: 50, y: 94 }, edge: "bottom" },
-  { seat: { x: 10, y: 74 }, edge: "bottom-left" },
-  { seat: { x: 8, y: 42 }, edge: "left" },
-  { seat: { x: 16, y: 8 }, edge: "top-left" },
-  { seat: { x: 50, y: 5 }, edge: "top" },
-  { seat: { x: 84, y: 8 }, edge: "top-right" },
-  { seat: { x: 92, y: 42 }, edge: "right" },
-  { seat: { x: 90, y: 74 }, edge: "bottom-right" },
+  { seat: { x: 50, y: 91.5 }, edge: "bottom" },
+  { seat: { x: 13.5, y: 71 }, edge: "bottom-left" },
+  { seat: { x: 13.5, y: 29 }, edge: "left" },
+  { seat: { x: 15, y: 8.5 }, edge: "top-left" },
+  { seat: { x: 50, y: 8.5 }, edge: "top" },
+  { seat: { x: 85, y: 8.5 }, edge: "top-right" },
+  { seat: { x: 86.5, y: 29 }, edge: "right" },
+  { seat: { x: 86.5, y: 71 }, edge: "bottom-right" },
 ];
+
+/** Same rule as the phone layout in globals.css. */
+export const PHONE_LAYOUT_QUERY = "(max-width: 639px), (max-height: 500px)";
 
 /** Ring slot indices for N players after viewer rotation (adjustedIndex order) */
 const SLOT_MAPS: Record<number, number[]> = {
@@ -117,6 +124,15 @@ export function betAnchor(
     x: seat.x + (center.x - seat.x) * t,
     y: seat.y + (center.y - seat.y) * t,
   };
+}
+
+/** Chips go toward the middle, except where the pot, cards and message are straight ahead. */
+function chipAnchors(seat: SeatAnchor, edge: SeatEdge): Pick<SeatSlotConfig, "bankroll" | "bet"> {
+  if (edge === "bottom") return { bankroll: { x: 68, y: seat.y - 4 }, bet: { x: 34, y: seat.y - 14 } };
+  const bankroll = betAnchor(seat, TABLE_CENTER, BANKROLL_T);
+  if (edge === "top") return { bankroll, bet: { x: 35, y: seat.y + 15 } };
+  const bet = betAnchor(seat, TABLE_CENTER, BET_T);
+  return { bankroll, bet: { x: bet.x, y: bet.y + 9 } };
 }
 
 function ringForBreakpoint(breakpoint: SeatLayoutBreakpoint) {
@@ -154,8 +170,7 @@ export function getSeatLayoutConfig(options: {
     const seat = { ...base.seat };
     slots.push({
       seat,
-      bankroll: betAnchor(seat, TABLE_CENTER, BANKROLL_T),
-      bet: betAnchor(seat, TABLE_CENTER, BET_T),
+      ...chipAnchors(seat, base.edge),
       edge: base.edge,
     });
   }

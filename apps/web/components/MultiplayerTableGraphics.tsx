@@ -41,12 +41,11 @@ import GameActionDock, { type GameActionDockState } from "./game/GameActionDock"
 type PendingConfirm =
   | { type: "closeRoom" }
   | { type: "leave" }
-  | { type: "kouppi" }
-  | { type: "shistri"; amount: number }
   | { type: "kick"; targetId: string; targetName: string }
   | null;
 
-export default function MultiplayerTableGraphics() {
+/** `corner` holds the chat and emote buttons, drawn in the free bottom corners of the table. */
+export default function MultiplayerTableGraphics({ corner }: { corner?: React.ReactNode }) {
   const { state, playerId } = useRemoteGameStore();
   const gameState = state as PublicGameState | null;
   const lastResolution = gameState?.lastResolution as
@@ -69,12 +68,12 @@ export default function MultiplayerTableGraphics() {
       localPlayerId={playerId}
       sequenceSalt={gameState.history.length}
     >
-      <MultiplayerTableBody />
+      <MultiplayerTableBody corner={corner} />
     </TableFeedbackProvider>
   );
 }
 
-function MultiplayerTableBody() {
+function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
   const router = useRouter();
   const {
     state,
@@ -458,14 +457,14 @@ function MultiplayerTableBody() {
   }
 
   const timeoutBanner = playerTimeout ? (
-    <div className="hud-status-banner !fixed top-20 right-4 z-50 !text-left !py-2 !px-4 border-warning/40 bg-warning-muted text-warning animate-pulse max-w-xs" role="alert">
+    <div className="hud-status-banner !fixed top-[calc(var(--safe-top)+4rem)] right-4 z-50 !text-left !py-2 !px-4 border-warning/40 bg-warning-muted text-warning animate-pulse max-w-xs" role="alert">
       {gameState.players.find((p) => p.id === playerTimeout.playerId)?.name || "Player"} timed out
       {playerTimeout.kicked && " (Kicked)"}
     </div>
   ) : null;
 
   const leaveErrorBanner = leaveError ? (
-    <div className="hud-status-banner !fixed top-20 left-1/2 -translate-x-1/2 z-50 !text-center !py-2 !px-4 border-error/40 bg-error/10 text-error max-w-md" role="alert">
+    <div className="hud-status-banner !fixed top-[calc(var(--safe-top)+4rem)] left-1/2 -translate-x-1/2 z-50 !text-center !py-2 !px-4 border-error/40 bg-error/10 text-error max-w-md" role="alert">
       {leaveError}
       <button type="button" className="ml-2 underline text-sm" onClick={() => setLeaveError(null)}>
         Dismiss
@@ -476,7 +475,7 @@ function MultiplayerTableBody() {
   const actionErrorBanner =
     lastError && !leaveError ? (
       <div
-        className="hud-status-banner !fixed top-20 left-1/2 -translate-x-1/2 z-50 !text-center !py-2 !px-4 border-error/40 bg-error/10 text-error max-w-md"
+        className="hud-status-banner !fixed top-[calc(var(--safe-top)+4rem)] left-1/2 -translate-x-1/2 z-50 !text-center !py-2 !px-4 border-error/40 bg-error/10 text-error max-w-md"
         role="alert"
       >
         {lastError}
@@ -530,7 +529,7 @@ function MultiplayerTableBody() {
       {actionErrorBanner}
 
       {hostActionError && isHost && !isSpectator ? (
-        <div className="hud-status-banner !fixed top-20 right-4 z-[100] text-warning text-sm" role="alert">
+        <div className="hud-status-banner !fixed top-[calc(var(--safe-top)+4rem)] right-4 z-[100] text-warning text-sm" role="alert">
           {hostActionError}
           <button type="button" className="ml-2 underline" onClick={() => setHostActionError(null)}>
             Dismiss
@@ -623,12 +622,14 @@ function MultiplayerTableBody() {
               <CenterCards presentation={centerCards} />
             </PokerTable>
             <TableFeedbackOverlays tableSurfaceRef={tableSurfaceRef} />
+            {corner}
           </div>
         }
         dock={
           <GameActionDock
             state={actionDockState}
             waitingFor={currentPlayer?.name}
+            onStopWatching={() => setPendingConfirm({ type: "leave" })}
             disabledMessage={
               awaitingNext
                 ? "Waiting for the server to advance the turn"
@@ -659,8 +660,8 @@ function MultiplayerTableBody() {
                   sendIntent({ type: "pass" });
                 }}
                 onBet={() => sendIntent({ type: "bet", amount: bet })}
-                onKouppi={() => setPendingConfirm({ type: "kouppi" })}
-                onShistri={() => setPendingConfirm({ type: "shistri", amount: shistriBetAmount })}
+                onKouppi={() => sendIntent({ type: "kouppi" })}
+                onShistri={() => sendIntent({ type: "shistri" })}
               />
             ) : null}
           </GameActionDock>
@@ -691,32 +692,6 @@ function MultiplayerTableBody() {
           onConfirm={() => {
             setPendingConfirm(null);
             void runCloseRoom();
-          }}
-          onCancel={() => setPendingConfirm(null)}
-        />
-      )}
-      {pendingConfirm?.type === "kouppi" && (
-        <ConfirmDialog
-          title="KOUPPI — All In"
-          message={`Bet the full pot (${gameState.round.pot})? You cannot undo this.`}
-          confirmLabel="KOUPPI"
-          confirmVariant="kouppi"
-          onConfirm={() => {
-            setPendingConfirm(null);
-            sendIntent({ type: "kouppi" });
-          }}
-          onCancel={() => setPendingConfirm(null)}
-        />
-      )}
-      {pendingConfirm?.type === "shistri" && (
-        <ConfirmDialog
-          title="SHISTRI"
-          message={`Place a SHISTRI bet of ${pendingConfirm.amount}?`}
-          confirmLabel="SHISTRI"
-          confirmVariant="shistri"
-          onConfirm={() => {
-            setPendingConfirm(null);
-            sendIntent({ type: "shistri" });
           }}
           onCancel={() => setPendingConfirm(null)}
         />

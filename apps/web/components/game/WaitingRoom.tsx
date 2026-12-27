@@ -108,6 +108,10 @@ export default function WaitingRoom({
         </div>
       </header>
 
+      <LobbyCard title="Invite Friends" icon="⛓">
+        <RoomInvitePanel roomCode={roomCode} onCopyLink={onCopyLink} />
+      </LobbyCard>
+
       <LobbyCard title="Players" icon="♠" badge={<span className="hud-badge">{players.length}</span>}>
         {players.length === 0 ? (
           <p className="text-gray-500 text-center py-6 font-ui text-sm">
@@ -149,7 +153,7 @@ export default function WaitingRoom({
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-end flex-wrap gap-2">
                   {hostId && player.id === hostId && (
                     <span className="text-xs text-gold font-ui">Host</span>
                   )}
@@ -216,10 +220,6 @@ export default function WaitingRoom({
         </div>
       </LobbyCard>
 
-      <LobbyCard title="Invite Friends" icon="⛓">
-        <RoomInvitePanel roomCode={roomCode} onCopyLink={onCopyLink} />
-      </LobbyCard>
-
       {isHost && onToggleRoomChatMuted && (
         <LobbyCard title="Chat Controls" icon="🔇">
           <HudButton
@@ -232,7 +232,7 @@ export default function WaitingRoom({
         </LobbyCard>
       )}
 
-      <div className="flex flex-col gap-3 mt-2">
+      <div className="waiting-actions">
         {me && (
           <HudButton
             variant={me.ready ? "ghost" : "success"}
@@ -243,7 +243,7 @@ export default function WaitingRoom({
           </HudButton>
         )}
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex flex-col">
           {isHost ? (
             <HudButton
               variant="success"
@@ -260,15 +260,18 @@ export default function WaitingRoom({
               Waiting for host to start…
             </p>
           )}
-          <HudButton variant="danger" onClick={onLeave} className="sm:w-auto">
-            Leave Room
-          </HudButton>
-          {isHost && (
-            <HudButton variant="ghost" onClick={onCloseRoom} className="sm:w-auto">
-              Close Room
-            </HudButton>
-          )}
         </div>
+      </div>
+
+      <div className="flex justify-center gap-3 mt-3">
+        <HudButton variant="danger" size="sm" onClick={onLeave}>
+          Leave Room
+        </HudButton>
+        {isHost && (
+          <HudButton variant="ghost" size="sm" onClick={onCloseRoom}>
+            Close Room
+          </HudButton>
+        )}
       </div>
 
       <LobbyFooterLink href="/lobby">← Back to Lobby</LobbyFooterLink>

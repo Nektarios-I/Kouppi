@@ -89,11 +89,7 @@ export default function CasinoFloor({ theme }: CasinoFloorProps) {
 
       <div className="absolute inset-0 casino-room-vignette" />
       <div className="absolute inset-0 casino-room-spotlight" />
-      <div className="absolute inset-0 casino-room-bokeh">
-        <span className="casino-bokeh casino-bokeh-1" />
-        <span className="casino-bokeh casino-bokeh-2" />
-        <span className="casino-bokeh casino-bokeh-3" />
-      </div>
+      <div className="absolute inset-0 casino-room-bokeh" />
       <div className="absolute inset-0 casino-room-grain opacity-[0.035]" />
     </div>
   );
