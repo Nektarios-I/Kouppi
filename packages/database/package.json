@@ -17,12 +17,12 @@
   "dependencies": {
     "@kouppi/protocol": "workspace:*",
     "@libsql/client": "^0.18.0",
-    "bcrypt": "^5.1.1",
+    "bcrypt": "^6.0.0",
     "better-sqlite3": "^11.7.0",
-    "uuid": "^11.0.3"
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "@types/bcrypt": "^5.0.2",
+    "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^20.12.12",
     "@types/uuid": "^10.0.0",

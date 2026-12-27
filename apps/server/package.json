@@ -12,12 +12,12 @@
     "dev:test": "vitest"
   },
   "dependencies": {
-    "express": "^4.19.2",
-    "cors": "^2.8.5",
-    "socket.io": "^4.7.5",
-    "zod": "^3.23.8",
-    "jsonwebtoken": "^9.0.2",
-    "uuid": "^11.0.3",
+    "express": "^4.22.3",
+    "cors": "^2.8.6",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7",
+    "jsonwebtoken": "^9.0.3",
+    "uuid": "^11.1.1",
     "@kouppi/game-core": "workspace:*",
     "@kouppi/protocol": "workspace:*",
     "@kouppi/database": "workspace:*"
@@ -27,7 +27,7 @@
     "@socket.io/redis-adapter": "^8.3.0"
   },
   "devDependencies": {
-    "socket.io-client": "^4.7.5",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.19.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.5.4",

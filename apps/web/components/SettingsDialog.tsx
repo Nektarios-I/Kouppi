@@ -57,7 +57,7 @@ export default function SettingsDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-50 p-4">
+    <div className="modal-overlay z-50">
       <div className="game-modal-panel w-full max-w-xl" role="dialog" aria-modal="true">
         <div className="game-modal-header !mb-4 !pb-3">
           <h2 className="font-display text-2xl font-bold text-gold-light tracking-wide">
@@ -292,7 +292,7 @@ export default function SettingsDialog({
           <TableThemeSelector id="settings-table-theme" />
         </div>
 
-        <div className="mt-6 flex justify-end">
+        <div className="game-modal-footer flex justify-end">
           <HudButton variant="primary" size="lg" onClick={() => onStart(settings)}>
             Start Game
           </HudButton>

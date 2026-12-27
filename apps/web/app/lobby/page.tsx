@@ -543,7 +543,7 @@ export default function LobbyPage() {
       <CreateRoomDialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)} />
 
       {passwordModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-50 p-4">
+        <div className="modal-overlay z-50">
           <PreGameCard
             title="Private Room"
             subtitle={
@@ -568,7 +568,7 @@ export default function LobbyPage() {
                 autoFocus
               />
             </LobbyField>
-            <div className="flex justify-end gap-3 mt-5">
+            <div className="game-modal-footer flex justify-end gap-3">
               <HudButton
                 variant="ghost"
                 onClick={() => {

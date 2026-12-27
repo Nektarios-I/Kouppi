@@ -27,7 +27,7 @@ export default function RoomPasswordModal({
   subtitle,
 }: RoomPasswordModalProps) {
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-50 p-4">
+    <div className="modal-overlay z-50">
       <PreGameCard
         title={title}
         subtitle={subtitle ?? `Room ${roomId} requires a password.`}
@@ -43,7 +43,7 @@ export default function RoomPasswordModal({
             autoFocus
           />
         </LobbyField>
-        <div className="flex justify-end gap-3 mt-5">
+        <div className="game-modal-footer flex justify-end gap-3">
           <HudButton variant="ghost" onClick={onCancel} disabled={loading}>
             Cancel
           </HudButton>

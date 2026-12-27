@@ -115,8 +115,8 @@ export default function CreateRoomDialog({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-50 p-4">
-      <div className="game-modal-panel w-full max-w-lg relative max-h-[90vh] overflow-y-auto">
+    <div className="modal-overlay z-50">
+      <div className="game-modal-panel w-full max-w-lg relative">
         <div className="game-modal-header">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-gold-light tracking-wide">
             Create New Room
@@ -372,7 +372,7 @@ export default function CreateRoomDialog({
           </label>
         </div>
 
-        <div className="game-modal-actions mt-6">
+        <div className="game-modal-footer game-modal-actions">
           <HudButton variant="ghost" onClick={onClose} disabled={creating}>
             Cancel
           </HudButton>
