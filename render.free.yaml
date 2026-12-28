@@ -20,6 +20,7 @@ services:
         - package.json
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
+        - .nvmrc
     envVars:
       - key: NODE_ENV
         value: production

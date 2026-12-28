@@ -42,6 +42,10 @@ What to expect:
 
 `GET /health/ready` shows `"storage":"cloud"` and `"database":true` when permanent data is active.
 
+## Node version
+
+The server, the website and the GitHub checks all run **Node 24** (LTS). Render reads it from `.nvmrc`; do not add a `NODE_VERSION` setting, it would override that. Vercel reads `engines` in `apps/web/package.json`.
+
 ## First setup
 
 1. **Turso:** sign up at turso.tech, create a database named `kouppi` in **AWS EU Central (Frankfurt)**, then create a token with read and write access.
@@ -74,6 +78,7 @@ packages/*/package.json
 package.json
 pnpm-lock.yaml
 pnpm-workspace.yaml
+.nvmrc
 ```
 
 `render.free.yaml` holds the same list for a new server.

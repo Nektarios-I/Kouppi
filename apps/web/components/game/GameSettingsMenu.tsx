@@ -61,7 +61,7 @@ export default function GameSettingsMenu({
     { id: "appearance", label: "Look" },
     { id: "avatar", label: "Avatar", hidden: !avatar },
     { id: "audio", label: "Audio" },
-    { id: "session", label: "Session" },
+    { id: "session", label: "Leave" },
   ];
   const visibleTabs = tabs.filter((item) => !item.hidden);
 
@@ -264,7 +264,7 @@ export default function GameSettingsMenu({
                 ) : null}
 
                 <section className="game-settings-section game-settings-danger">
-                  <h3>Session</h3>
+                  <h3>Leave game</h3>
                   {returnControl}
                   <HudButton
                     variant="danger"

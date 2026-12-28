@@ -243,7 +243,8 @@ function TournamentCard({ t, me, children }: { t: Tournament; me: string; childr
 
 function MyStatus({ t, me, gameRoomId }: { t: Tournament; me: string; gameRoomId: string | null }) {
   const router = useRouter();
-  const last = t.rounds.flat().filter((m) => m.players.some((p) => p?.id === me)).at(-1);
+  const mine = t.rounds.flat().filter((m) => m.players.some((p) => p?.id === me));
+  const last = mine[mine.length - 1];
   const banner = (text: React.ReactNode) => <div className="hud-status-banner text-center !py-3 text-sm" role="status">{text}</div>;
 
   if (t.status === "open") return banner("It starts by itself when it is full. Stay on this page.");

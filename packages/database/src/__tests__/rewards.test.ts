@@ -29,7 +29,7 @@ import {
   setDailyClaimState,
   bumpSeasonXp,
 } from "../rewards/state.js";
-import { ACTIVE_SEASON, DAILY_STREAK_REWARDS, WHEEL_REWARD_TABLE } from "../rewards/config.js";
+import { getActiveSeason, DAILY_STREAK_REWARDS, WHEEL_REWARD_TABLE } from "../rewards/config.js";
 
 const tmpDb = path.join(os.tmpdir(), `kouppi-rewards-${process.pid}-${Date.now()}.db`);
 
@@ -148,7 +148,7 @@ describe("Reward system V1 (product design)", () => {
   });
 
   it("claims track level once after XP grant", () => {
-    bumpSeasonXp(userId, 100, ACTIVE_SEASON.id);
+    bumpSeasonXp(userId, 100, getActiveSeason().id);
     expect(getRewardPublicState(userId).season.levels[0].state).toBe("claimable");
     claimTrack(userId, 1);
     expect(() => claimTrack(userId, 1)).toThrow(RewardActionError);

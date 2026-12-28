@@ -119,6 +119,12 @@ export const UNLOCKABLE_COSMETICS: CosmeticDefinition[] = [
     label: "Season 1 Contender",
   },
   {
+    id: "badge_season2_24",
+    kind: "badge",
+    slot: "badge",
+    label: "Season 2 Contender",
+  },
+  {
     id: "cardback_classic_blue",
     kind: "card_back",
     slot: "card_back",
@@ -174,6 +180,12 @@ export const UNLOCKABLE_COSMETICS: CosmeticDefinition[] = [
     kind: "frame",
     slot: "frame",
     label: "Season 1 Finale Frame",
+  },
+  {
+    id: "frame_s2_finale",
+    kind: "frame",
+    slot: "frame",
+    label: "Season 2 Finale Frame",
   },
   {
     id: "emote_nod",

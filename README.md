@@ -82,7 +82,7 @@ These rules came from an audit of my own server, and each fix has a test. Detail
 
 ## Run it locally
 
-Needs **Node.js 20 to 22** and pnpm 10.
+Needs **Node.js 24** (LTS) and pnpm 10.
 
 ```bash
 git clone https://github.com/Nektarios-I/Kouppi.git

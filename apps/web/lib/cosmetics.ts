@@ -51,6 +51,8 @@ export function getFrameStyle(frameId: string | null | undefined): { fill: strin
       return { fill: "rgba(18, 12, 8, 0.95)", border: "rgba(212, 160, 80, 0.85)" };
     case "frame_s1_finale":
       return { fill: "rgba(12, 10, 28, 0.95)", border: "rgba(180, 140, 255, 0.8)" };
+    case "frame_s2_finale":
+      return { fill: "rgba(8, 18, 30, 0.95)", border: "rgba(150, 215, 255, 0.85)" };
     case "frame_default":
     default:
       return { fill: "rgba(12, 16, 28, 0.92)", border: "rgba(212, 175, 55, 0.55)" };
@@ -102,6 +104,7 @@ export function getBadgeLabel(badgeId: string | null | undefined): string | null
     badge_10_wins: "10 Wins",
     badge_7day: "7-Day",
     badge_season1_24: "S1",
+    badge_season2_24: "S2",
     fragment_generic: "✦",
   };
   return map[badgeId] ?? "★";

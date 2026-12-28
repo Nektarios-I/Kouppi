@@ -226,17 +226,21 @@ const MAX_AFK_COUNT = 2;
 // Long enough to answer a call or unlock a phone.
 export const RECONNECT_GRACE_MS = 120_000;
 
+/** The most seats any room may have, whatever a client asks for. */
+export const MAX_ROOM_PLAYERS = 8;
+
 /** Intents that clients may send; system flow is server-only */
 export const CLIENT_INTENT_TYPES = new Set(["pass", "bet", "kouppi", "shistri"]);
 
-export function createRoom(id: string, config: Room["config"], seed: number | undefined, maxPlayers = 8, code?: string): Room {
+export function createRoom(id: string, config: Room["config"], seed: number | undefined, maxPlayers = MAX_ROOM_PLAYERS, code?: string): Room {
   const roomCode = code ?? (id.length <= 8 ? normalizeRoomCode(id) : generateRoomCode());
+  const seats = Math.min(maxPlayers, MAX_ROOM_PLAYERS);
   const room: Room = { 
     id, 
     code: roomCode,
-    config, 
+    config: { ...config, maxPlayers: seats },
     seed, 
-    maxPlayers, 
+    maxPlayers: seats,
     players: [], 
     state: undefined, 
     started: false,

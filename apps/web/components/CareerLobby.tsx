@@ -440,7 +440,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
           <div className="hud-status-banner text-center !py-2 mb-4 font-ui text-sm">
             {bigTable
               ? "The match starts when everyone here is Ready. It does not wait for free seats."
-              : "Both players must Ready before the 60-second countdown begins."}
+              : "Both players must Ready before the 10-second countdown begins."}
           </div>
         )}
 

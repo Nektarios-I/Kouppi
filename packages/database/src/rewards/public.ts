@@ -19,7 +19,7 @@ export {
 export { RewardActionError } from "./errors.js";
 export {
   REWARD_FEATURE_FLAGS,
-  ACTIVE_SEASON,
+  getActiveSeason,
   FIRST_WIN_REWARD_CHIPS,
   FIRST_WIN_BONUS_XP,
   DAILY_STREAK_REWARDS,

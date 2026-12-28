@@ -55,7 +55,7 @@ export {
   previewDailyClaim,
   RewardActionError,
   REWARD_FEATURE_FLAGS,
-  ACTIVE_SEASON,
+  getActiveSeason,
   FIRST_WIN_REWARD_CHIPS,
   FIRST_WIN_BONUS_XP,
   DAILY_STREAK_REWARDS,

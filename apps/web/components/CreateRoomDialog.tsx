@@ -233,12 +233,12 @@ export default function CreateRoomDialog({
               <LobbyInput
                 type="number"
                 min={2}
-                max={20}
+                max={8}
                 value={config.maxPlayers}
                 onChange={(e) =>
                   setConfig((c) => ({
                     ...c,
-                    maxPlayers: Math.max(2, Math.min(20, Number(e.target.value))),
+                    maxPlayers: Math.max(2, Math.min(8, Number(e.target.value))),
                   }))
                 }
               />

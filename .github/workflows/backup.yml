@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.ready.outputs.yes
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
       - if: steps.ready.outputs.yes
         run: pnpm install --frozen-lockfile && pnpm exec turbo build --filter=@kouppi/database
