@@ -38,6 +38,7 @@ What to expect:
 | `JWT_SECRET` | long random text; changing it signs everyone out |
 | `CORS_ORIGIN` | the web address, `https://kouppi-web.vercel.app` |
 | `OWNER_USERNAME` | the username that may open `/owner` on the website |
+| `FEATURES` | optional: switches on later features, see `LATER_FEATURES.md`. Without it all are off |
 
 `GET /health/ready` shows `"storage":"cloud"` and `"database":true` when permanent data is active.
 

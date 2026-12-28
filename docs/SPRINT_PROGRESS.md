@@ -20,7 +20,7 @@ It is public: no secrets, and no details of security problems that are not fixed
 | 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Done, pull request open |
 | 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Done, pull request open |
 | 6 Experience | `feat/stage-6-experience` | Done, pull request open |
-| 7 Later features (switched off) | `feat/stage-7-later` | Next |
+| 7 Later features (switched off) | `feat/stage-7-later` | Done, switched off, pull request open |
 
 ## Stage 1
 
@@ -71,6 +71,14 @@ It is public: no secrets, and no details of security problems that are not fixed
 - GitHub runs the browser tests on every pull request: computer, Android, iPhone and server restart. New: a casual game until the deck runs out.
 - Load test in `apps/server/load-test`; results in `docs/HOSTING.md`. About 30 tables work well, 60 still do, 120 are too slow.
 - Removed: `nixpacks.toml`, the 3D preview, the Node files in the repository. `scripts/use-node20.ps1` downloads Node when needed.
+
+## Stage 7
+
+- Designs with the rule choices: `docs/LATER_FEATURES.md`. Everything is off until the owner sets `FEATURES` on the server.
+- Ranked tables for 3 to 6 players, monthly seasons with medals, knockout tournaments for 4 or 8, and notifications.
+- Tests turn the switches on in a local server: `apps/web/e2e/restart.spec.ts`. All other browser tests run with them off.
+- Fixed on the way: the last player at a table sees that the match is over, instead of waiting for themselves,
+  and is no longer removed after 30 seconds. The last round is counted.
 
 ## Needs the owner
 
