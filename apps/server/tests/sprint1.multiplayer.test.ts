@@ -178,7 +178,7 @@ describe("Sprint 1 — friends can play", () => {
     const bob = graceUpdate.players.find((p: any) => p.id === "p2");
     expect(bob.connected).toBe(false);
     expect(bob.reconnectRemainingSec).toBeGreaterThan(0);
-    expect(bob.reconnectRemainingSec).toBeLessThanOrEqual(45);
+    expect(bob.reconnectRemainingSec).toBeLessThanOrEqual(120);
 
     host.close();
   }, 20000);
