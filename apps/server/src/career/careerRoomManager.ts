@@ -55,8 +55,8 @@ import { isOn } from "../config/features.js";
 const MAX_PLAYERS_PER_ROOM = 2;
 /** Tables with more than two seats start with this many, without waiting for empty seats. */
 const MIN_AT_BIG_TABLE = 3;
-/** 60 seconds after both players are ready; browser tests use a shorter time. */
-const DEFAULT_AUTO_START_DELAY_MS = (Number(process.env.CAREER_COUNTDOWN_SECONDS) || 60) * 1000;
+/** 10 seconds after everyone is ready; browser tests use a shorter time. */
+const DEFAULT_AUTO_START_DELAY_MS = (Number(process.env.CAREER_COUNTDOWN_SECONDS) || 10) * 1000;
 let AUTO_START_DELAY_MS = DEFAULT_AUTO_START_DELAY_MS;
 const CAREER_ROOM_PREFIX = "career-";
 

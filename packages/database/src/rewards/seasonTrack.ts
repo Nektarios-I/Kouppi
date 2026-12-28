@@ -3,7 +3,7 @@
  */
 
 import { getRawDb } from "../client.js";
-import { ACTIVE_SEASON, REWARD_FEATURE_FLAGS } from "./config.js";
+import { getActiveSeason, REWARD_FEATURE_FLAGS } from "./config.js";
 import { applyRewardGrant } from "./grant.js";
 import { ensureRewardUserState } from "./state.js";
 import type { TrackLevelView } from "./types.js";
@@ -11,7 +11,7 @@ import { RewardActionError } from "./errors.js";
 
 export function getCurrentTrackLevel(seasonXp: number): number {
   let level = 0;
-  for (const def of ACTIVE_SEASON.levels) {
+  for (const def of getActiveSeason().levels) {
     if (seasonXp >= def.xpRequired) level = def.level;
     else break;
   }
@@ -30,7 +30,7 @@ export function buildTrackLevelViews(userId: string): TrackLevelView[] {
   if (!REWARD_FEATURE_FLAGS.seasonTrackEnabled) return [];
   const state = ensureRewardUserState(userId);
   const claimed = listTrackClaims(userId, state.seasonId);
-  return ACTIVE_SEASON.levels.map((lvl) => {
+  return getActiveSeason().levels.map((lvl) => {
     let viewState: TrackLevelView["state"] = "locked";
     if (claimed.has(lvl.level)) viewState = "claimed";
     else if (state.seasonXp >= lvl.xpRequired) viewState = "claimable";
@@ -53,7 +53,7 @@ export function claimTrackLevel(userId: string, level: number): {
   }
 
   const state = ensureRewardUserState(userId);
-  const def = ACTIVE_SEASON.levels.find((l) => l.level === level);
+  const def = getActiveSeason().levels.find((l) => l.level === level);
   if (!def) {
     throw new RewardActionError("Track level not found", "TRACK_LEVEL_MISSING");
   }

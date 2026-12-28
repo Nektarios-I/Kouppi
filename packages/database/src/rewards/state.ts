@@ -3,7 +3,7 @@
  */
 
 import { getRawDb } from "../client.js";
-import { ACTIVE_SEASON } from "./config.js";
+import { getActiveSeason } from "./config.js";
 import type { RewardUserStateRow } from "./types.js";
 
 function rowToState(row: Record<string, unknown>): RewardUserStateRow {
@@ -32,14 +32,15 @@ function rowToState(row: Record<string, unknown>): RewardUserStateRow {
 
 export function ensureRewardUserState(userId: string): RewardUserStateRow {
   const existing = getRewardUserState(userId);
+  const season = getActiveSeason();
   if (existing) {
-    if (existing.seasonId !== ACTIVE_SEASON.id) {
+    if (existing.seasonId !== season.id) {
       const db = getRawDb();
       db.prepare(
         `UPDATE reward_user_state
          SET season_id = ?, season_xp = 0, updated_at = ?
          WHERE user_id = ?`
-      ).run(ACTIVE_SEASON.id, Date.now(), userId);
+      ).run(season.id, Date.now(), userId);
       return getRewardUserState(userId)!;
     }
     return existing;
@@ -54,7 +55,7 @@ export function ensureRewardUserState(userId: string): RewardUserStateRow {
       daily_period_key, weekly_period_key, missions_claimed_total, wheel_spins_total,
       shistri_declared_total, shistri_won_total, bets_placed_total, updated_at
     ) VALUES (?, 0, 0, ?, 0, 0, 0, NULL, NULL, 0, NULL, NULL, NULL, 0, 0, 0, 0, 0, ?)`
-  ).run(userId, ACTIVE_SEASON.id, now);
+  ).run(userId, season.id, now);
 
   return getRewardUserState(userId)!;
 }
@@ -68,6 +69,8 @@ export function getRewardUserState(userId: string): RewardUserStateRow | null {
 }
 
 export function bumpSeasonXp(userId: string, amount: number, seasonId: string): void {
+  // Moves the player to the current season first, so old XP is never carried into it.
+  ensureRewardUserState(userId);
   const db = getRawDb();
   ensureRewardUserState(userId);
   db.prepare(

@@ -549,9 +549,9 @@ describe("Career flow contracts (Batch 1)", () => {
     vi.useRealTimers();
   });
 
-  it("CAREER-IT-CD-default: production auto-start delay is 60 seconds", () => {
+  it("CAREER-IT-CD-default: production auto-start delay is 10 seconds", () => {
     resetAutoStartDelayMsForTests();
-    expect(getAutoStartDelayMs()).toBe(60_000);
+    expect(getAutoStartDelayMs()).toBe(10_000);
   });
 
   it("CAREER-IT-NAV-001: transitionToGame then second socket can subscribeCareerRoom", async () => {

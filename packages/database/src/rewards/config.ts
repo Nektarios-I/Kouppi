@@ -190,7 +190,7 @@ function lvl(
  * Season 1 — 8 weeks, 30 levels, cosmetic-heavy track.
  * Wheel is not required to finish the track.
  */
-export const ACTIVE_SEASON: SeasonDefinition = {
+const SEASON_1: SeasonDefinition = {
   id: "S1",
   name: "Season 1 — Opening Tables",
   startsAt: Date.UTC(2026, 6, 1), // 2026-07-01
@@ -256,6 +256,36 @@ export const ACTIVE_SEASON: SeasonDefinition = {
     }),
   ],
 };
+
+/**
+ * Season 2 — the same track, with its own rewards at levels 24 and 30.
+ * It takes over from Season 1 by itself when it starts.
+ */
+const SEASON_2: SeasonDefinition = {
+  id: "S2",
+  name: "Season 2 — Winter Tables",
+  startsAt: Date.UTC(2027, 0, 1), // 2027-01-01
+  endsAt: Date.UTC(2027, 1, 28, 23, 59, 59),
+  levels: SEASON_1.levels.map((level) => {
+    if (level.level === 24) {
+      return lvl(24, "Profile Badge", {
+        unlocks: [{ kind: "badge", id: "badge_season2_24", label: "Season 2 Contender" }],
+      });
+    }
+    if (level.level === 30) {
+      return lvl(30, "Season Finale", {
+        chips: 1000,
+        wheelTokens: 2,
+        unlocks: [{ kind: "frame", id: "frame_s2_finale", label: "Season 2 Finale Frame" }],
+      });
+    }
+    return level;
+  }),
+};
+
+export function getActiveSeason(now = Date.now()): SeasonDefinition {
+  return now >= SEASON_2.startsAt ? SEASON_2 : SEASON_1;
+}
 
 /**
  * Wheel odds (weights / 1000 = %). Transparent in config per design.

@@ -4,7 +4,7 @@
 
 import { getProfileById } from "../users.js";
 import {
-  ACTIVE_SEASON,
+  getActiveSeason,
   CAREER_MATCH_EXTRA_XP,
   FIRST_WIN_BONUS_XP,
   FIRST_WIN_REWARD_CHIPS,
@@ -92,6 +92,7 @@ export function getRewardPublicState(userId: string, nowMs: number = Date.now())
   const freeRerolls = getDailyRerollsRemaining(userId, nowMs);
   const rerollBudget = getTotalRerollBudget(userId, nowMs);
   const achievements = syncAchievements(userId);
+  const season = getActiveSeason();
   const levels = buildTrackLevelViews(userId);
   const nextDailyResetAt = getNextDailyResetAt(nowMs);
   const nextWeeklyResetAt = getNextWeeklyResetAt(nowMs);
@@ -129,10 +130,10 @@ export function getRewardPublicState(userId: string, nowMs: number = Date.now())
     weeklyMissions: toMissionViews(weekly, 0),
     dailyRerollsRemaining: freeRerolls,
     season: {
-      id: ACTIVE_SEASON.id,
-      name: ACTIVE_SEASON.name,
-      startsAt: ACTIVE_SEASON.startsAt,
-      endsAt: ACTIVE_SEASON.endsAt,
+      id: season.id,
+      name: season.name,
+      startsAt: season.startsAt,
+      endsAt: season.endsAt,
       xp: state.seasonXp,
       currentLevel: getCurrentTrackLevel(state.seasonXp),
       levels,

@@ -18,13 +18,13 @@
     "@kouppi/protocol": "workspace:*",
     "@libsql/client": "^0.18.0",
     "bcrypt": "^6.0.0",
-    "better-sqlite3": "^11.7.0",
+    "better-sqlite3": "^12.11.1",
     "uuid": "^11.1.1"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "^7.6.12",
-    "@types/node": "^20.12.12",
+    "@types/node": "^24.0.0",
     "@types/uuid": "^10.0.0",
     "typescript": "^5.5.4",
     "vitest": "^2.0.5"

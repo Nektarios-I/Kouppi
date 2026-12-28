@@ -131,7 +131,7 @@ describe("GameUtilityBar and settings", () => {
     expect(screen.queryByRole("dialog", { name: /game settings/i })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     await user.click(trigger);
-    await user.click(screen.getByRole("tab", { name: "Session" }));
+    await user.click(screen.getByRole("tab", { name: "Leave" }));
     expect(screen.getByRole("link", { name: /how to play/i })).toHaveAttribute("target", "_blank");
     await user.click(screen.getByRole("button", { name: /leave game/i }));
     expect(onRequestLeave).toHaveBeenCalledOnce();

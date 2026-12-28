@@ -7,7 +7,7 @@ import { getRawDb } from "../client.js";
 import { creditBankroll } from "../users.js";
 import { insertLedgerEntry } from "./ledger.js";
 import type { GrantResult, NormalizedCurrencyGrant, RewardCurrencyGrant } from "./types.js";
-import { ACTIVE_SEASON } from "./config.js";
+import { getActiveSeason } from "./config.js";
 import {
   bumpMissionRerollTokens,
   bumpSeasonXp,
@@ -81,7 +81,7 @@ export function applyRewardGrant(input: {
   const db = getRawDb();
   const tx = db.transaction(() => {
     if (normalized.chips > 0) creditBankroll(input.userId, normalized.chips);
-    if (normalized.seasonXp > 0) bumpSeasonXp(input.userId, normalized.seasonXp, ACTIVE_SEASON.id);
+    if (normalized.seasonXp > 0) bumpSeasonXp(input.userId, normalized.seasonXp, getActiveSeason().id);
     if (normalized.wheelTokens > 0) bumpWheelTokens(input.userId, normalized.wheelTokens);
     if (normalized.missionRerollTokens > 0) {
       bumpMissionRerollTokens(input.userId, normalized.missionRerollTokens);

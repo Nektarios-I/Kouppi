@@ -15,12 +15,12 @@ It is public: no secrets, and no details of security problems that are not fixed
 | Stage | Branch | State |
 | --- | --- | --- |
 | 1 Urgent | `fix/stage-1-urgent` | Merged and live, 28 December |
-| 2 Phone experience | `feat/stage-2-phone` | Done, pull request open |
-| 3 Game and ranking | `fix/stage-3-ranking` | Done, pull request open |
-| 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Done, pull request open |
-| 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Done, pull request open |
-| 6 Experience | `feat/stage-6-experience` | Done, pull request open |
-| 7 Later features (switched off) | `feat/stage-7-later` | Done, switched off, pull request open |
+| 2 Phone experience | `feat/stage-2-phone` | Merged and live, 28 December |
+| 3 Game and ranking | `fix/stage-3-ranking` | Merged and live, 28 December |
+| 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Merged and live, 28 December |
+| 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Merged and live, 28 December |
+| 6 Experience | `feat/stage-6-experience` | Merged and live, 28 December |
+| 7 Later features (switched off) | `feat/stage-7-later` | Merged and live, 28 December, switched off |
 
 ## Stage 1
 
@@ -97,3 +97,7 @@ It is public: no secrets, and no details of security problems that are not fixed
   A unit test fails when a new text has no Greek, and browser tests look for English left on Greek pages.
 - Every window keeps the keyboard focus inside, closes with Escape and gives the focus back. Grey text is lighter.
   An automatic accessibility check runs on every main page (WCAG 2.1 A and AA).
+
+## After the sprint
+
+Branch `chore/node-lts-rooms-season`, one pull request, merged only with the owner's approval: Node 24 (with `better-sqlite3` 12), a 10-second Career countdown, rooms of at most 8, the settings tab "Leave", and reward Season 2 (1 January to 28 February 2027, it starts by itself).
