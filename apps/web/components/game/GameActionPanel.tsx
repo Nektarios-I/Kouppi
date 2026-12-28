@@ -87,8 +87,8 @@ export default function GameActionPanel({
         {showPairWarning && (
           <div className="game-action-warning font-ui" role="alert">
             {pairIsConsecutive
-              ? "Consecutive cards — no winning card exists. Consider passing."
-              : "Pair — no winning card exists. Consider passing."}{" "}
+              ? "Consecutive cards: no winning card. Consider passing."
+              : "Pair: no winning card. Consider passing."}{" "}
             <a href="/how-to-play" className="text-gold-light underline ml-1">
               Rules
             </a>

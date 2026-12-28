@@ -17,10 +17,12 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL: webUrl,
+    actionTimeout: 8_000,
     trace: "on-first-retry",
   },
   webServer: {
-    command: `pnpm exec next dev -H 127.0.0.1 -p ${webPort}`,
+    // PLAYWRIGHT_PROD=1 tests the built site (run "next build" first), which is much faster.
+    command: `pnpm exec next ${process.env.PLAYWRIGHT_PROD ? "start" : "dev"} -H 127.0.0.1 -p ${webPort}`,
     url: webUrl,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

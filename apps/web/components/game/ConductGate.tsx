@@ -30,10 +30,11 @@ export default function ConductGate({ children }: { children: React.ReactNode })
   return (
     <>
       {children}
-      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4">
+      <div className="modal-overlay z-[200]">
         <div
-          className="max-w-lg w-full rounded-2xl border border-gold/30 bg-bg-casino-mid p-6 shadow-2xl"
+          className="game-modal-panel w-full max-w-lg"
           role="dialog"
+          aria-modal="true"
           aria-labelledby="conduct-title"
         >
           <h2 id="conduct-title" className="font-display text-xl text-gold-light mb-3">
@@ -48,7 +49,7 @@ export default function ConductGate({ children }: { children: React.ReactNode })
             <li>Report disruptive players instead of escalating</li>
             <li>Follow our full rules in the Terms of Service</li>
           </ul>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="game-modal-footer flex flex-col sm:flex-row gap-3">
             <HudButton
               variant="success"
               fullWidth

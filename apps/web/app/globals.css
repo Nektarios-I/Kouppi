@@ -1370,6 +1370,40 @@ body {
 }
 
 /* Modals & log */
+/* Every window: never taller than the screen, scrolls inside, main button always visible. */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: max(0.75rem, var(--safe-top)) max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(4px);
+}
+
+.modal-overlay > .game-modal-panel {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.game-modal-footer {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 2;
+  margin: 1.25rem -1.5rem -1.5rem;
+  padding: 0.75rem 1.5rem 1rem;
+  background: linear-gradient(180deg, rgba(9, 18, 12, 0.94) 0%, #080c0a 40%);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* When more content follows the button */
+.game-modal-footer--inline {
+  margin-bottom: 0;
+}
+
 .game-modal-panel {
   @apply rounded-2xl p-6 text-white;
   background: linear-gradient(160deg, rgba(20, 50, 30, 0.95) 0%, rgba(8, 12, 10, 0.98) 100%);
@@ -2578,8 +2612,10 @@ body {
 .game-screen-dock {
   position: relative;
   z-index: 40;
-  flex: 0 0 var(--gs-dock-h);
+  /* At least this tall, but it grows rather than hiding a button. */
+  flex: 0 0 auto;
   min-height: var(--gs-dock-h);
+  display: flex;
   width: min(100%, 52rem);
   margin-inline: auto;
   overflow: hidden;
@@ -2670,9 +2706,7 @@ body {
 }
 
 .game-action-shell {
-  height: 100%;
-  min-height: 100%;
-  overflow-y: auto;
+  width: 100%;
   padding: 0.4rem;
   border: 1px solid var(--gs-chrome-border);
   border-radius: 0.9rem;
@@ -3052,6 +3086,20 @@ body {
     grid-column: span 1;
   }
 
+  /* The hint takes the place of "Your turn", so the buttons do not move. */
+  .game-action-shell:has(.game-action-warning) .game-action-shell-helper {
+    display: none;
+  }
+
+  .game-action-panel .game-action-warning {
+    margin: 0 0 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.72rem;
+    line-height: 1.1rem;
+  }
+
   .game-action-panel .hud-btn {
     height: 48px;
     min-width: 0;
@@ -3140,8 +3188,7 @@ body {
     --gs-gutter: 0.35rem;
   }
 
-  .game-action-panel .game-action-quick-row,
-  .game-action-panel .game-action-warning {
+  .game-action-panel .game-action-quick-row {
     display: none;
   }
 }

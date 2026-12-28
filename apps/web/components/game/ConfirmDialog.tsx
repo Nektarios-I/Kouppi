@@ -66,14 +66,14 @@ export default function ConfirmDialog({
   return (
     <div
       ref={dialogRef}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-[60] p-4 safe-area-padding"
+      className="modal-overlay z-[60]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
       <PreGameCard title={title} subtitle={message}>
         <span id={titleId} className="sr-only">{title}</span>
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 mt-5">
+        <div className="game-modal-footer flex flex-col-reverse sm:flex-row justify-end gap-3">
           <HudButton data-confirm-cancel variant="ghost" onClick={onCancel}>
             {cancelLabel}
           </HudButton>

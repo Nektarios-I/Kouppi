@@ -72,7 +72,7 @@ router.post("/register", async (req, res) => {
       res.status(400).json({
         success: false,
         error: "Invalid input",
-        details: error.errors,
+        details: error.issues,
         code: "validation_error",
       });
       return;

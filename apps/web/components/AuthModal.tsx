@@ -62,12 +62,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm grid place-items-center z-50 p-4">
+    <div className="modal-overlay z-50">
       <div className="game-modal-panel w-full max-w-md relative">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+          className="absolute top-2 right-2 h-11 w-11 text-gray-400 hover:text-white transition-colors"
           aria-label="Close"
         >
           ✕
@@ -149,6 +149,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
             </LobbyField>
           )}
 
+          <div className="game-modal-footer game-modal-footer--inline">
           <HudButton type="submit" variant="kouppi" size="lg" fullWidth disabled={isLoading}>
             {isLoading
               ? mode === "login"
@@ -158,6 +159,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
                 ? "Sign In"
                 : "Create Account"}
           </HudButton>
+          </div>
         </form>
 
         <p className="text-gray-500 text-sm text-center mt-5 font-ui">

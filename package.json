@@ -26,6 +26,10 @@
       "bcrypt",
       "better-sqlite3",
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "ws@8": "^8.23.4",
+      "postcss@8": "^8.5.23"
+    }
   }
 }
