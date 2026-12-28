@@ -9,7 +9,7 @@ import { savedGuestName, saveGuest } from "@/lib/guestName";
 import ConnectionStatusBanner from "@/components/game/ConnectionStatusBanner";
 import CreateRoomDialog from "../../components/CreateRoomDialog";
 import { useToast } from "@/components/game/Toast";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { HudButton } from "@/components/game/HudButton";
 import {
   LobbyShell,
@@ -35,6 +35,7 @@ export default function LobbyPage() {
   const router = useRouter();
   const { showToast } = useToast();
   const { user, isLoggedIn } = useAuthStore();
+  const signedIn = useSignedIn();
   const {
     connect,
     connected,
@@ -323,7 +324,7 @@ export default function LobbyPage() {
         )}
       </LobbyCard>
 
-      {isLoggedIn() && (
+      {signedIn && (
         <LobbyCard title="Friends Stats" icon="📊">
           <p className="text-sm text-gray-400 font-ui mb-3">
             {casualStats && casualStats.gamesPlayed > 0 ? (
@@ -346,7 +347,7 @@ export default function LobbyPage() {
         </LobbyCard>
       )}
 
-      {isLoggedIn() && <FriendsPanel />}
+      {signedIn && <FriendsPanel />}
 
       {lastSeat && !persistedRoom && (
         <LobbyCard title="Your seat is waiting" icon="↻">

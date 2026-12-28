@@ -26,13 +26,18 @@ function start() {
 }
 
 let server = start();
-const stop = () =>
-  new Promise((resolve) => {
-    if (server.exitCode !== null || server.signalCode) return resolve(); // already stopped
-    server.once("exit", resolve);
-    server.kill("SIGTERM");
-    setTimeout(() => server.kill("SIGKILL"), 15_000).unref();
+function stop() {
+  const old = server;
+  if (old.exitCode !== null || old.signalCode) return; // already stopped
+  return new Promise((resolve) => {
+    const force = setTimeout(() => old.kill("SIGKILL"), 15_000);
+    old.once("exit", () => {
+      clearTimeout(force);
+      resolve();
+    });
+    old.kill("SIGTERM");
   });
+}
 
 async function healthy() {
   for (let i = 0; i < 150; i++) {

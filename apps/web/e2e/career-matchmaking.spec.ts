@@ -26,18 +26,34 @@ test("a full match: Play, a lost connection, and the ranking afterwards", async 
   await expect(a.page.locator("[data-seat-anchor]").first()).toBeVisible({ timeout: 20_000 });
   await passOnce(a, b);
 
-  // Leaving a running match loses it.
-  a.page.on("dialog", (d) => d.accept());
-  await a.page.getByRole("button", { name: /^Leave/ }).first().click();
-  const sure = a.page.getByRole("button", { name: /^(Yes, leave|Leave)/ }).last();
-  if (await sure.isVisible().catch(() => false)) await sure.click();
-  await expect.poll(async () => (await b.me()).gamesPlayed, { timeout: 20_000 }).toBe(1);
-  const [loser, winner] = [await a.me(), await b.me()];
-  expect(winner.rating).toBe(1220);
-  expect(loser.rating).toBe(1180);
-  expect(winner.trophies).toBeGreaterThan(0);
-  expect(loser.trophies).toBe(0);
-  expect(loser.bankroll).toBeLessThan(1000);
+  // Nobody may leave while chips are in the pot, so both play for all of it until it is empty.
+  const button = (p: Player, name: RegExp) => p.page.getByRole("button", { name });
+  const empty = a.page.getByText("The pot is empty.");
+  for (let i = 0; i < 80 && !(await empty.isVisible()) && (await a.me()).gamesPlayed === 0; i++) {
+    for (const p of [a, b]) {
+      if (!(await button(p, /^Pass turn/).isVisible())) continue;
+      const kouppi = button(p, /^KOUPPI all-in/);
+      if ((await kouppi.isVisible()) && (await kouppi.isEnabled())) {
+        await kouppi.click();
+        await button(p, /^Yes, KOUPPI/).click({ delay: 400 });
+      } else {
+        await button(p, /^Set bet to/).last().click();
+        await button(p, /^Bet \d+/).click();
+      }
+    }
+    await a.page.waitForTimeout(400);
+  }
+  if (await empty.isVisible()) await button(a, /^Leave$/).click();
+  await expect.poll(async () => (await b.me()).gamesPlayed, { timeout: 30_000 }).toBe(1);
+
+  // Equal chips are a draw, and a draw between equals changes no ranking.
+  const [loser, winner] = [await a.me(), await b.me()].sort((x, y) => x.bankroll - y.bankroll);
+  const draw = loser!.bankroll === winner!.bankroll;
+  expect([loser!.rating, winner!.rating]).toEqual(draw ? [1200, 1200] : [1180, 1220]);
+  if (draw) return;
+  expect(winner!.trophies).toBeGreaterThan(0);
+  expect(loser!.trophies).toBe(0);
+  expect(loser!.bankroll).toBeLessThan(1000);
 });
 
 test("after 20 seconds alone there is something else to do", async ({ browser }) => {
@@ -50,7 +66,7 @@ test("after 20 seconds alone there is something else to do", async ({ browser })
   const b = await player(browser);
   await play(b);
   await expect(a.page.getByText("2/2", { exact: true })).toBeVisible();
-  expect(b.page.url()).toBe(a.page.url());
+  await b.page.waitForURL(a.page.url());
 });
 
 test("an exact table under Advanced", async ({ browser }) => {

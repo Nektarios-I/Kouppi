@@ -229,6 +229,20 @@ export default function RoomPage() {
     }
   }, [connected, playerId, roomId, lastError, joinErrorCode, router, decodedRoomId]);
 
+  // The table was closed, or the server restarted: explain and go back to where a new game starts.
+  const wasSeated = useRef(false);
+  useEffect(() => {
+    if (roomId) {
+      wasSeated.current = true;
+    } else if (wasSeated.current && lastError) {
+      wasSeated.current = false;
+      if (isCareerGame) clearCareerGameSession();
+      showToast(lastError, "info");
+      clearError();
+      router.push(postRoomExitPath(decodedRoomId));
+    }
+  }, [roomId, lastError, isCareerGame, clearCareerGameSession, showToast, clearError, router, decodedRoomId]);
+
   const handleSetName = () => {
     if (!localName.trim()) return;
     setIdentity(saveGuest(localName.trim(), playerId), localName.trim());

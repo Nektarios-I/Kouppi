@@ -240,3 +240,10 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+/**
+ * Whether somebody is signed in, for use while rendering. The first render in the browser must
+ * equal the server's, which knows no account; isLoggedIn() reads the stored account at once and
+ * is right only in effects and event handlers.
+ */
+export const useSignedIn = () => useAuthStore((s) => !!s.token && !!s.user);

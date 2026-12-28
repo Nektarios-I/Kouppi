@@ -3,7 +3,7 @@
 import { TABLE_THEMES, type TableThemeId } from "@/lib/tableThemes";
 import { useTableTheme } from "@/hooks/useTableTheme";
 import { useRewardStore } from "@/store/rewardStore";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 
 interface TableThemeSelectorProps {
   className?: string;
@@ -17,7 +17,7 @@ export default function TableThemeSelector({
   id = "table-theme-select",
 }: TableThemeSelectorProps) {
   const { themeId, setTableThemeId } = useTableTheme();
-  const isLoggedIn = useAuthStore((s) => s.isLoggedIn());
+  const isLoggedIn = useSignedIn();
   const catalog = useRewardStore((s) => s.state?.cosmeticsCatalog);
   const equipCosmetic = useRewardStore((s) => s.equipCosmetic);
 

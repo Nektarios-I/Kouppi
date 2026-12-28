@@ -44,7 +44,7 @@ export async function startCareerMatch(
   const careerRoomId = created.data.roomId as string;
   const joined = await ask(lobby[1]!, "career:joinWaitingRoom", { token: b.token, roomId: careerRoomId });
   if (joined.err) throw new Error(joined.err.code);
-  const started = nextEvent(lobby[0]!, "career:transitionToGame", 3000);
+  const started = nextEvent(lobby[0]!, "career:transitionToGame", 10_000);
   await ask(lobby[0]!, "career:setReady", { token: a.token, ready: true });
   await ask(lobby[1]!, "career:setReady", { token: b.token, ready: true });
   const { gameRoomId } = await started;

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useFriendsStore, presenceLabel } from "@/store/friendsStore";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
 import { useToast } from "@/components/game/Toast";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ export default function FriendsPanel() {
   const router = useRouter();
   const { showToast } = useToast();
   const { isLoggedIn } = useAuthStore();
+  const signedIn = useSignedIn();
   const { roomId, roomCode, connected: gameConnected } = useRemoteGameStore();
   const {
     connected,
@@ -66,7 +67,7 @@ export default function FriendsPanel() {
     return () => clearTimeout(timer);
   }, [searchQuery, tab, searchUsers]);
 
-  if (!isLoggedIn()) return null;
+  if (!signedIn) return null;
 
   const activeRoomCode = roomCode || undefined;
   const activeRoomId = roomId || undefined;

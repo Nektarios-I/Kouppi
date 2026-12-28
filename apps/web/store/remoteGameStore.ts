@@ -318,6 +318,30 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       get().listRooms();
     });
 
+    /** The seat is gone: forget the table and say why. The room page then leaves by itself. */
+    const loseTable = (why: string) => {
+      clearActiveRoomSession();
+      set({
+        roomId: null,
+        roomCode: null,
+        isHost: false,
+        hostId: null,
+        isSpectator: false,
+        state: null,
+        playersInRoom: [],
+        spectatorsInRoom: [],
+        gameStarted: false,
+        roomConfig: null,
+        turnTimer: null,
+        roundEnded: false,
+        roundDecision: null,
+        playerTimeout: null,
+        chatMessages: [],
+        activeEmotes: [],
+        lastError: why,
+      });
+    };
+
     s.io.on("reconnect_attempt", () => {
       set({ connectionStatus: "reconnecting" });
     });
@@ -343,6 +367,14 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           return attemptRejoin(tryCount + 1);
         }
 
+        if (result.code === "room_not_found") {
+          loseTable(
+            isCareer
+              ? "This match ended, or was stopped by a server update. Your account shows the result."
+              : "This room no longer exists. The server may have restarted for an update."
+          );
+          return;
+        }
         set({ lastError: result.error || "Failed to rejoin room after reconnect" });
       };
 
@@ -456,24 +488,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         server_restarting: "The server is restarting, so this match was stopped. No chips changed hands.",
         no_eligible_players: "Room closed — no eligible players remain",
       };
-      set({
-        roomId: null,
-        isHost: false,
-        hostId: null,
-        isSpectator: false,
-        state: null,
-        playersInRoom: [],
-        spectatorsInRoom: [],
-        gameStarted: false,
-        roomConfig: null,
-        turnTimer: null,
-        roundEnded: false,
-        roundDecision: null,
-        playerTimeout: null,
-        chatMessages: [],
-        activeEmotes: [],
-        lastError: reasonMessages[data.reason] || "Room closed",
-      });
+      loseTable(reasonMessages[data.reason] || "Room closed");
     });
     
     // Turn timer updates
@@ -547,26 +562,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         banned_by_host: "You were banned from this room",
       };
 
-      clearActiveRoomSession();
-      set({
-        roomId: null,
-        roomCode: null,
-        isHost: false,
-        hostId: null,
-        isSpectator: false,
-        state: null,
-        playersInRoom: [],
-        spectatorsInRoom: [],
-        gameStarted: false,
-        roomConfig: null,
-        turnTimer: null,
-        roundEnded: false,
-        roundDecision: null,
-        playerTimeout: null,
-        chatMessages: [],
-        activeEmotes: [],
-        lastError: kickMessages[data.reason] || "You were removed from the room",
-      });
+      loseTable(kickMessages[data.reason] || "You were removed from the room");
     });
     
     s.on("rooms", (rooms: RoomInfo[]) => set({ rooms: rooms || [] }));
@@ -923,7 +919,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       }, (err: any, snap: any, roomData: any) => {
         if (err) {
           set({ lastError: err.message || "Subscribe failed" });
-          resolve({ success: false, error: err.message || err.code });
+          resolve({ success: false, error: err.message || err.code, code: err.code });
         } else {
           const isHost = roomData?.hostId === playerId;
           const players: PlayerInfo[] = roomData?.players || snap?.players?.map((p: any) => ({ id: p.id, name: p.name, avatar: p.avatar })) || [];

@@ -1679,7 +1679,7 @@ export function createKouppiServer(opts?: {
           return false;
         })();
         if (!canLeaveNow) {
-          const err = { code: "cannot_leave", message: "Cannot leave during active round with money in pot unless bankrupt and not your turn" };
+          const err = { code: "cannot_leave", message: "You can leave when the pot is empty. Finish this round first." };
           cb ? cb(err) : socket.emit("error", err);
           return;
         }

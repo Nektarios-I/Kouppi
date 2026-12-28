@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useCareerStore } from "@/store/careerStore";
 import AuthModal from "@/components/AuthModal";
 import TrophyBadge, { RatingBadge } from "@/components/TrophyBadge";
@@ -37,6 +37,7 @@ function CareerTitleLine() {
 
 export default function CareerPage() {
   const { user, token, isLoggedIn, logout, refreshUser } = useAuthStore();
+  const signedIn = useSignedIn();
   const { leaderboard, fetchLeaderboard, isLoadingLeaderboard } = useCareerStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [joinedLabel, setJoinedLabel] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export default function CareerPage() {
             KOUPPI
           </Link>
 
-          {isLoggedIn() && user ? (
+          {signedIn && user ? (
             <div className="flex items-center gap-3 flex-wrap justify-end">
               <Link href="/rewards" className="no-underline">
                 <HudButton variant="ghost" size="sm">
@@ -114,7 +115,7 @@ export default function CareerPage() {
 
       <div className="grid md:grid-cols-2 gap-6 sm:gap-8">
         <div className="space-y-5">
-          {isLoggedIn() && user && (
+          {signedIn && user && (
             <LobbyCard title="Your Profile" icon="◎">
               <div className="flex items-center gap-4 mb-4">
                 <Avatar avatar={{ id: user.avatarId }} size="lg" />

@@ -88,6 +88,20 @@ describe("remoteGameStore fixes", () => {
     expect(joinAsSpectatorSpy).toHaveBeenCalledWith("room-1");
   });
 
+  it("leaves a table that no longer exists after a server restart", async () => {
+    for (const roomId of ["room-1", "career-game-1"]) {
+      useRemoteGameStore.setState({ socket: null, roomId, playerId: "p1", playerName: "Alice", state: { phase: "Round" } as never, gameStarted: true });
+      const gone = { success: false, code: "room_not_found", error: "Room not found" };
+      vi.spyOn(useRemoteGameStore.getState(), "joinRoom").mockResolvedValue(gone);
+      vi.spyOn(useRemoteGameStore.getState(), "subscribeToCareerRoom").mockResolvedValue(gone);
+      useRemoteGameStore.getState().connect();
+      ioHandlers.reconnect?.();
+      await vi.waitFor(() => expect(useRemoteGameStore.getState().roomId).toBeNull());
+      expect(useRemoteGameStore.getState()).toMatchObject({ state: null, gameStarted: false });
+      expect(useRemoteGameStore.getState().lastError).toMatch(/no longer|stopped/);
+    }
+  });
+
   it("clearRoomState emits leaveSpectator for spectators", () => {
     useRemoteGameStore.setState({
       socket: mockSocket as never,

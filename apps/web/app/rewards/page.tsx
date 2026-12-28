@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useRewardStore } from "@/store/rewardStore";
 import AuthModal from "@/components/AuthModal";
 import { LobbyShell, LobbyCard } from "@/components/game/LobbyUI";
@@ -19,6 +19,7 @@ import { CosmeticsWardrobe } from "@/components/rewards/CosmeticsWardrobe";
 
 export default function RewardsPage() {
   const { user, isLoggedIn, refreshUser } = useAuthStore();
+  const signedIn = useSignedIn();
   const {
     state,
     isLoading,
@@ -64,7 +65,7 @@ export default function RewardsPage() {
                 Career
               </HudButton>
             </Link>
-            {!isLoggedIn() && (
+            {!signedIn && (
               <HudButton variant="kouppi" size="sm" onClick={() => setShowAuthModal(true)}>
                 Sign In
               </HudButton>
@@ -82,7 +83,7 @@ export default function RewardsPage() {
         </p>
       </div>
 
-      {!isLoggedIn() || !user ? (
+      {!signedIn || !user ? (
         <LobbyCard title="Sign in required" icon="◎">
           <p className="text-gray-400 font-ui text-sm mb-4">
             Rewards are persisted on your account. Sign in to claim daily rewards and track missions.

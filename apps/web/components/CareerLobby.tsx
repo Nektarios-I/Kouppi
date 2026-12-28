@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import {
   useCareerLobbyStore,
   type Tier,
@@ -33,6 +33,7 @@ const OFFER_ALTERNATIVES_AFTER = 20;
 export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: string }) {
   const router = useRouter();
   const { token, user, isLoggedIn, refreshUser } = useAuthStore();
+  const signedIn = useSignedIn();
   const {
     socket,
     isConnected,
@@ -203,7 +204,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
   };
 
   const selectedTier = tiers.find((t) => t.id === selectedTierId);
-  if (!isLoggedIn()) {
+  if (!signedIn) {
     return (
       <LobbyCard title="Career Matchmaking" icon="🏆">
         <p className="text-gray-400 text-center font-ui py-4">
