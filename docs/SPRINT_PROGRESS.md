@@ -8,17 +8,17 @@ It is public: no secrets, and no details of security problems that are not fixed
 - One branch and one pull request per stage, each branch built on the one before.
 - Nothing is pushed to `main`: every change there goes live. The owner merges after Stage 1 and at the end.
 - Unit tests: `pnpm test`. Browser tests: build the site, then in `apps/web` run
-  `PLAYWRIGHT_PROD=1 pnpm exec playwright test`. `friends.spec.ts` also needs the game server on port 4000.
+  `PLAYWRIGHT_PROD=1 pnpm exec playwright test`. The tests with accounts and friends need `node e2e/game-server.mjs` running.
 
 ## Stages
 
 | Stage | Branch | State |
 | --- | --- | --- |
-| 1 Urgent | `fix/stage-1-urgent` | Ready to merge |
+| 1 Urgent | `fix/stage-1-urgent` | Merged and live, 28 December |
 | 2 Phone experience | `feat/stage-2-phone` | Done, pull request open |
-| 3 Game and ranking | `fix/stage-3-ranking` | Next |
-| 4 Accounts, safety, privacy | | |
-| 5 Upgrade, cleanup, reliability | | |
+| 3 Game and ranking | `fix/stage-3-ranking` | Done, pull request open |
+| 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Done, pull request open |
+| 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Next |
 | 6 Experience | | |
 | 7 Later features (switched off) | | |
 
@@ -41,17 +41,31 @@ It is public: no secrets, and no details of security problems that are not fixed
 - Published images went from 20 MB to 0.5 MB. The original avatar sheets are in `assets-source/`.
 - Tests run in Chrome, WebKit (iPhone) and as an Android phone. Checklist for real phones: `docs/PHONE_CHECKLIST.md`.
 
+## Stage 3
+
+- The loser of a Career match loses trophies, the winner gains them. Ratings move faster for the first 30 matches.
+- A league gap over 400 rating points gives no ranking. The third match of a pair on one day counts half, then a quarter, then nothing.
+- One Play button searches every stake the player can afford (at most about a quarter of their chips) and uses the lower one.
+  After 20 seconds: open a table and wait, or play bots without ranking. The exact table is under Advanced.
+- The turn time chosen for a room works. Casual rooms count for at most three mission games a day, of ten hands or more.
+- Signed-in pages load without page errors. After a server restart, players leave the lost table instead of being stuck.
+- Browser tests: a full Career match with a lost connection, and a server restart during a match.
+
+## Stage 4
+
+- Eight one-time recovery codes at sign-up, and on the new Account page. They set a new password.
+- Account deletion. Usernames are protected, also against look-alikes. Chip balances are private.
+- A filter for offensive names and chat in English, Greek and Greek in Latin letters.
+- "Report a problem" and "Report a player". The owner reads reports and blocks accounts at `/owner`.
+- Safety headers on the site and the server. `next.config.cjs` was never read by Next.js; it is now `next.config.mjs`.
+- Privacy page, marked as a draft. Accounts need an age of 13 or more.
+- Sounds are made in the browser. Seven of the twelve linked sound files no longer existed.
+- The leaderboard page was always empty; it works now.
+- New tables `recovery_codes` and `reports`, new columns `users.username_key` and `users.blocked_at`. Nothing is removed or renamed.
+
 ## Needs the owner
 
-- Contact address for the privacy page (Stage 4).
+- Render: the setting `OWNER_USERNAME`, with the owner's username.
+- Contact address for the privacy page: the Vercel setting `NEXT_PUBLIC_CONTACT_EMAIL`. Until then the page offers the report form.
+- Read the privacy page.
 - Run `docs/PHONE_CHECKLIST.md` on real phones.
-
-## Where the work stopped (27 December 2026)
-
-Branch `fix/stage-3-ranking`, built on `feat/stage-2-phone`.
-
-- Stage 2: code finished and pushed, pull request not opened. To do: full test run, iPhone overlap test once more, new "after" screenshots.
-- Stage 3, written: trophies and fast ratings, reduced rewards for repeated or unequal pairs, turn time, missions from casual rooms, one Play button, open tables. Server tests for these pass.
-- Stage 3, not run yet: `e2e/career-matchmaking.spec.ts` and `e2e/restart.spec.ts` (start `node e2e/game-server.mjs` in `apps/web` first), the website build with the new Career screen, the full test suites.
-- Stage 3, not started: the page error in the lobby for signed-in players.
-- Stages 4 to 7: not started.
