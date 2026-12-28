@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { ACCOUNT_SCHEMA_SQL, CASUAL_SCHEMA_SQL, FRIENDS_SCHEMA_SQL } from "./schema.js";
 import { nameKey } from "./names.js";
 import { REWARD_SCHEMA_SQL } from "./rewards/schema.js";
+import { LATER_SCHEMA_SQL } from "./later.js";
 
 function ensureColumn(db: Database.Database, table: string, column: string, ddl: string): void {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -33,6 +34,7 @@ export function runMigrations(db: Database.Database): void {
   db.exec(CASUAL_SCHEMA_SQL);
   db.exec(FRIENDS_SCHEMA_SQL);
   db.exec(REWARD_SCHEMA_SQL);
+  db.exec(LATER_SCHEMA_SQL);
 
   for (const column of [
     "player1_hands_played",

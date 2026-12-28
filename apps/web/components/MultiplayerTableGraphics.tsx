@@ -18,7 +18,7 @@ import CasinoBackground from "./game/CasinoBackground";
 import ConnectionStatusBanner from "./game/ConnectionStatusBanner";
 import ConfirmDialog from "./game/ConfirmDialog";
 import { useTableTheme } from "@/hooks/useTableTheme";
-import { isCareerGameRoomId, postRoomExitPath } from "@/lib/careerRoom";
+import { isCareerGameRoomId, isTournamentRoomId, postRoomExitPath } from "@/lib/careerRoom";
 import { normalizeAvatarConfig } from "@/lib/avatars";
 import {
   patchProfileAvatar,
@@ -82,6 +82,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
     isSpectator,
     turnTimer,
     roundEnded,
+    tableOver,
     roundDecision,
     playerTimeout,
     playersInRoom,
@@ -401,7 +402,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
     );
   }
 
-  if ((roundEnded || gameState.phase === "RoundEnd") && !keepResultVisible) {
+  if (tableOver || ((roundEnded || gameState.phase === "RoundEnd") && !keepResultVisible)) {
     if (isSpectator) {
       return (
         <RoundEndPanel
@@ -424,7 +425,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
     }
     return (
       <RoundEndPanel
-        title="Round Complete"
+        title={tableOver && isCareerGameRoomId(roomId) ? "Match over" : "Round Complete"}
         sessionStats={sessionStats}
         standings={[...gameState.players]
           .sort((a, b) => b.bankroll - a.bankroll)
@@ -450,7 +451,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
           </div>
         )}
         <HudButton variant="danger" onClick={handleLeave}>
-          Leave
+          {isTournamentRoomId(roomId) ? "Back to the tournament" : "Leave"}
         </HudButton>
       </RoundEndPanel>
     );

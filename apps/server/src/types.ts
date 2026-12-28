@@ -65,6 +65,7 @@ export type CareerMetadata = {
   tierId: string;
   anteId: string;
   careerRoomId?: string; // Link back to career room manager if needed
+  tournamentId?: string; // Set at the tables of a tournament
 };
 
 export type Room = {

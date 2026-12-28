@@ -5,8 +5,9 @@ import { acceptRules } from "./helpers";
 const SERVER = process.env.PLAYWRIGHT_SERVER_URL ?? "http://127.0.0.1:4000";
 const CONTROL = "http://127.0.0.1:4001";
 
-export async function restartServer() {
-  const reply = await fetch(`${CONTROL}/restart`, { method: "POST" });
+/** Stops and starts the game server, with the given features switched on (none: as on the live server). */
+export async function restartServer(features = "") {
+  const reply = await fetch(`${CONTROL}/restart?features=${features}`, { method: "POST" });
   expect(reply.ok).toBe(true);
 }
 
@@ -18,7 +19,7 @@ export function needsGameServer() {
   });
 }
 
-export type Player = { page: Page; me: () => Promise<{ rating: number; bankroll: number; trophies: number; gamesPlayed: number }> };
+export type Player = { page: Page; name: string; me: () => Promise<{ rating: number; bankroll: number; trophies: number; gamesPlayed: number }> };
 
 export async function player(browser: Browser): Promise<Player> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -38,7 +39,7 @@ export async function player(browser: Browser): Promise<Player> {
   await page.goto("/career");
   const me = async () =>
     (await (await page.request.get(`${SERVER}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).json()).user;
-  return { page, me };
+  return { page, name: username, me };
 }
 
 export const play = (p: Player) => p.page.getByRole("button", { name: "Play", exact: true }).click();

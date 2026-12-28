@@ -147,6 +147,28 @@ describe("timers survive rejected moves", () => {
   });
 });
 
+describe("the last player at the table", () => {
+  it("sees the final round counted when the other runs out of chips", async () => {
+    table = await openTable(server.url, "last-hand");
+    const st = table.room().state!;
+    st.players.find((p) => p.id !== table!.currentId())!.bankroll = 0;
+    const summary = nextEvent(table.sockets[table.currentId()]!, "sessionSummary", 5000);
+    await winThePot(table);
+    expect((await summary).handsPlayed).toBe(1);
+  }, 10000);
+
+  it("is told that it is over when the other leaves, and keeps the seat", async () => {
+    table = await openTable(server.url, "last-one");
+    await winThePot(table);
+    await nextEvent(table.sockets.p1!, "roundDecisionStart", 5000);
+    const over = nextEvent(table.sockets.p1!, "roundDecisionEnd", 2000);
+    await ask(table.sockets.p2!, "roundDecision", { roomId: table.roomId, decision: "leave" });
+    expect(await over).toEqual({ started: false, reason: "not_enough_players" });
+    expect(table.room().players.map((p) => p.id)).toEqual(["p1"]);
+    expect(table.room().decision!.active).toBe(false);
+  }, 10000);
+});
+
 describe("removing a player for being away", () => {
   it.each([0, 1, 2])("from seat %i gives the next player a full turn", async (seat) => {
     table = await openTable(server.url, `afk-kick-${seat}`, { players: 3 });

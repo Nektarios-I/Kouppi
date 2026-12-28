@@ -12,6 +12,7 @@ import { HudButton } from "@/components/game/HudButton";
 import AvatarPicker, { Avatar } from "@/components/AvatarPicker";
 import { useRewardStore } from "@/store/rewardStore";
 import { getBadgeLabel, getTitleLabel } from "@/lib/cosmetics";
+import { useServerFeatures } from "@/lib/features";
 import { normalizeAvatarConfig, type AvatarConfig } from "@/lib/avatars";
 import {
   patchProfileAvatar,
@@ -41,6 +42,7 @@ export default function CareerPage() {
   const { leaderboard, fetchLeaderboard, isLoadingLeaderboard } = useCareerStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [joinedLabel, setJoinedLabel] = useState<string | null>(null);
+  const { tournaments } = useServerFeatures();
 
   const handleAvatarChange = (next: AvatarConfig) => {
     if (!token) return;
@@ -178,6 +180,14 @@ export default function CareerPage() {
           )}
 
           <CareerLobby />
+
+          {tournaments && (
+            <Link href="/tournament" className="no-underline block">
+              <HudButton variant="kouppi" fullWidth>
+                Tournaments
+              </HudButton>
+            </Link>
+          )}
 
           <div className="flex gap-3">
             <Link href="/lobby" className="flex-1 no-underline">

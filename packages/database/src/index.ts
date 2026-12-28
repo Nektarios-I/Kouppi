@@ -142,6 +142,13 @@ export {
   rankedShare,
   type MatchResult,
 } from "./rating.js";
+export {
+  tableChanges, saveTableMatch,
+  seasonOf, previousSeason, recordSeasonResult, getSeasonRanking, seasonWinners, getSeasonMedals, MATCHES_FOR_MEDAL,
+  saveTournamentResult, countTournamentWins,
+  savePushDevice, getPushDevices, removePushDevice,
+  type SeasonRow, type PushDevice,
+} from "./later.js";
 export { nameKey } from "./names.js";
 export { createRecoveryCodes, countRecoveryCodes, resetPasswordWithCode } from "./recovery.js";
 export { saveReport, saveCrash, countOpenReports, listReports, setReportDone, removeOldReports, type NewReport, type Report } from "./reports.js";

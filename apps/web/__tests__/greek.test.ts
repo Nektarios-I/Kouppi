@@ -11,7 +11,7 @@ const repo = path.resolve(web, "../..");
 
 /** Words of the program itself, never shown. */
 const CODE =
-  /^(Enter|Escape|Tab|Arrow(Left|Right|Up|Down)|AbortError|RoundEnd|Round|Lobby|Content-Type|Authorization|Bearer \{0\}|NEXT_PUBLIC|HTTP|POST|GET|KOUPPI|SHISTRI|Bot( \{0\}| 1)?|Elo|MVP|XP|XP ·|KOUPPI recovery codes\{0\})$|^Bearer|https?:/;
+  /^(Enter|Escape|Tab|Arrow(Left|Right|Up|Down)|AbortError|RoundEnd|Round|Lobby|Content-Type|Authorization|Bearer \{0\}|NEXT_PUBLIC|HTTP|POST|GET|KOUPPI|SHISTRI|Bot( \{0\}| 1)?|Elo|MVP|XP|XP ·|Notification|KOUPPI recovery codes\{0\})$|^Bearer|https?:/;
 /** For the developer's console. */
 const CONSOLE = /console\.|warnAuthDiagnostic|logCareer|diagnostic|throw new Error\(/;
 

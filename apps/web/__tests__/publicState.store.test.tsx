@@ -19,6 +19,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock("socket.io-client", () => ({ io: () => socket }));
 
 import { ToastProvider } from "@/components/game/Toast";
+import MultiplayerTableGraphics from "@/components/MultiplayerTableGraphics";
 import TableGraphics from "@/components/TableGraphics";
 import { useAuthStore } from "@/store/authStore";
 import { useGameStore } from "@/store/gameStore";
@@ -90,5 +91,29 @@ describe("after signing out", () => {
     expect(store().playerId).toBe("account-1");
     useRemoteGameStore.setState({ roomId: null });
     expect(store().playerId).toBeNull();
+  });
+});
+
+describe("when no new round starts", () => {
+  const over = (roomId: string) => {
+    useRemoteGameStore.setState({ roomId, playerName: "Ann" });
+    handlers.state!({
+      ...snapshot(91), currentIndex: 0, players: [{ id: "p1", name: "Ann", bankroll: 200 }], history: [],
+      round: { pot: 0 }, config: { ante: 5, minBetPolicy: { type: "fixed", value: 5 }, shistri: { enabled: false } }, turn: null, lastResolution: { reveal: { rank: 7, suit: "S" }, won: true },
+    });
+    handlers.roundDecisionEnd!({ started: false, reason: "not_enough_players" });
+    render(<ToastProvider><MultiplayerTableGraphics /></ToastProvider>);
+  };
+
+  it("the last player at a tournament table sees that the match is over and the way back", () => {
+    over("career-game-t-1");
+    expect(screen.getByRole("heading", { name: "Match over" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to the tournament" })).toBeInTheDocument();
+  });
+
+  it("a new round clears it", () => {
+    over("career-game-1");
+    act(() => handlers.roundDecisionEnd!({ started: true }));
+    expect(screen.queryByText("Match over")).toBeNull();
   });
 });

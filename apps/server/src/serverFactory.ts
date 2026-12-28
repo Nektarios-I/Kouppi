@@ -21,6 +21,8 @@ import friendsRoutes from "./friends/friendsRoutes.js";
 import careerHttpRoutes from "./career/careerHttpRoutes.js";
 import rewardsRoutes from "./rewards/routes.js";
 import { ownerRouter, reportRouter } from "./reportRoutes.js";
+import { laterRouter } from "./laterRoutes.js";
+import { notificationsRouter } from "./notifications/routes.js";
 import { logServerEvent } from "./security/log.js";
 import { createServer } from "http";
 import { Server } from "socket.io";
@@ -35,6 +37,7 @@ import {
 } from "./career/careerRoomManager.js";
 import { registerCareerHandlers, seatSearchers } from "./career/careerSocketHandlers.js";
 import { setCareerGameKickoff } from "./career/careerGameKickoff.js";
+import { cancelTournaments, registerTournamentHandlers } from "./career/tournaments.js";
 import { registerFriendHandlers } from "./friends/friendSocketHandlers.js";
 import { getRoomStore } from "./stores/initRoomStore.js";
 import { persistCasualFriendsSessionFromRoom } from "./casual/persistCasualSession.js";
@@ -58,8 +61,9 @@ const DATABASE_UNAVAILABLE = {
 const STARTS_A_GAME = new Set([
   "createRoom", "startRoom", "playAgain", "newRound",
   "career:play", "career:joinAnte", "career:createWaitingRoom", "career:joinWaitingRoom", "career:setReady",
+  "tournament:here", "tournament:create", "tournament:join",
 ]);
-const NEEDS_ACCOUNT = /^(career:|friends:(?!heartbeat)|subscribeCareerRoom$)/;
+const NEEDS_ACCOUNT = /^(career:|tournament:(?!away)|friends:(?!heartbeat)|subscribeCareerRoom$)/;
 
 export function createKouppiServer(opts?: {
   corsOrigin?: string | string[];
@@ -166,6 +170,8 @@ export function createKouppiServer(opts?: {
   app.use("/api/rewards", rewardsRoutes);
   app.use("/api/reports", reportRouter);
   app.use("/api/owner", ownerRouter);
+  app.use("/api/notifications", notificationsRouter);
+  app.use("/api", laterRouter);
 
   // Oversized or broken request bodies get the same JSON error shape as everything else.
   app.use((error: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -260,6 +266,7 @@ export function createKouppiServer(opts?: {
 
     registerCareerHandlers(io, socket, defaultConfig);
     registerFriendHandlers(io, socket);
+    registerTournamentHandlers(io, socket);
 
     const connection = createConnection(io, socket, flow, { skipCareerDatabase: !usesDatabase, defaultConfig });
     registerRoomHandlers(connection);
@@ -275,6 +282,7 @@ export function createKouppiServer(opts?: {
   }
 
   function stopCareerMatches() {
+    cancelTournaments(io);
     for (const room of allRooms()) {
       if (!isCareerRoom(room) || room.career?.settled) continue;
       const roomId = room.id;

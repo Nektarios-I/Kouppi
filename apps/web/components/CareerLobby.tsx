@@ -10,6 +10,7 @@ import {
   type LobbyInfo,
   type WaitingRoomSummary,
 } from "@/store/careerLobbyStore";
+import { useServerFeatures } from "@/lib/features";
 import { HudButton } from "@/components/game/HudButton";
 import {
   LobbyCard,
@@ -68,6 +69,8 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
     clearError,
   } = useCareerLobbyStore();
 
+  const { tables: biggerTables } = useServerFeatures();
+  const [seats, setSeats] = useState(2);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [localAvatarId, setLocalAvatarId] = useState<string | null>(null);
@@ -195,7 +198,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
 
   const handleCreateWaiting = async (anteId: string) => {
     if (!token) return;
-    await createWaitingRoom(token, anteId);
+    await createWaitingRoom(token, anteId, seats);
   };
 
   const handleJoinWaiting = async (roomId: string) => {
@@ -315,7 +318,8 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
 
   if (currentRoom) {
     const me = currentRoom.players.find((p) => p.userId === user?.id);
-    const bothPresent = currentRoom.playerCount >= 2;
+    const bigTable = currentRoom.maxPlayers > 2;
+    const bothPresent = currentRoom.playerCount >= (bigTable ? 3 : 2);
     const allReady =
       bothPresent && currentRoom.players.every((p) => p.ready);
     const countdownActive =
@@ -413,7 +417,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
                 <div className="avatar-display w-10 h-10 text-lg bg-black/40 text-gray-400 border-2 border-white/10">
                   ?
                 </div>
-                <span className="text-gray-400 text-sm font-ui">Waiting for opponent…</span>
+                <span className="text-gray-400 text-sm font-ui">{bigTable ? "Free seat" : "Waiting for opponent…"}</span>
               </div>
             </div>
           ))}
@@ -428,13 +432,15 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
 
         {!bothPresent && (
           <div className="hud-status-banner text-center !py-2 mb-4 font-ui text-sm">
-            Waiting for an opponent to join…
+            {bigTable ? "At least 3 players are needed" : "Waiting for an opponent to join…"}
           </div>
         )}
 
         {bothPresent && !allReady && !countdownActive && (
           <div className="hud-status-banner text-center !py-2 mb-4 font-ui text-sm">
-            Both players must Ready before the 60-second countdown begins.
+            {bigTable
+              ? "The match starts when everyone here is Ready. It does not wait for free seats."
+              : "Both players must Ready before the 60-second countdown begins."}
           </div>
         )}
 
@@ -566,6 +572,18 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
             }
           >
             <p className="text-sm text-gray-400 font-ui mb-4">{selectedTier.description}</p>
+            {biggerTables && (
+              <fieldset className="mb-4">
+                <legend className="text-xs text-gray-400 uppercase tracking-wide font-ui mb-2">Seats at a table you open</legend>
+                <div className="flex gap-2">
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <HudButton key={n} size="sm" variant={n === seats ? "primary" : "ghost"} aria-pressed={n === seats} onClick={() => setSeats(n)}>
+                      {n}
+                    </HudButton>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div className="space-y-3">
               {selectedTier.antes.map((ante) => (
                 <AnteCard

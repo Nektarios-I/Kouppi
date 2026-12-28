@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import AuthModal from "@/components/AuthModal";
+import NotificationSettings from "@/components/NotificationSettings";
 import RecoveryCodes from "@/components/RecoveryCodes";
 import { HudButton } from "@/components/game/HudButton";
 import { LobbyAlert, LobbyCard, LobbyEmpty, LobbyField, LobbyHeader, LobbyInput, LobbyShell } from "@/components/game/LobbyUI";
@@ -126,6 +127,8 @@ export default function AccountPage() {
                 </div>
               )}
             </LobbyCard>
+
+            <NotificationSettings />
 
             <LobbyCard title="Delete account">
               <div className="space-y-4 font-ui text-sm text-gray-300">

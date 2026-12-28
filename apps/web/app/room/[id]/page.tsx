@@ -30,7 +30,7 @@ import {
 } from "@/components/game/LobbyUI";
 import ConnectionStatusBanner from "@/components/game/ConnectionStatusBanner";
 import { HudButton } from "@/components/game/HudButton";
-import { isCareerGameRoomId, postRoomExitPath } from "@/lib/careerRoom";
+import { isCareerGameRoomId, isTournamentRoomId, postRoomExitPath } from "@/lib/careerRoom";
 import { useCareerLobbyStore } from "@/store/careerLobbyStore";
 
 const MultiplayerTable = dynamic(
@@ -471,7 +471,7 @@ export default function RoomPage() {
               Watch as Spectator
             </HudButton>
             <HudButton variant="ghost" fullWidth onClick={() => router.push(postRoomExitPath(decodedRoomId))}>
-              {isCareerGame ? "Back to Career" : "Back to Lobby"}
+              {isTournamentRoomId(decodedRoomId) ? "Back to the tournament" : isCareerGame ? "Back to Career" : "Back to Lobby"}
             </HudButton>
           </div>
         </PreGameCard>

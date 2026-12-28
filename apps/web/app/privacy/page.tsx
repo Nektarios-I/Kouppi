@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PreGameShell } from "@/components/game/LobbyUI";
 import { HudButton } from "@/components/game/HudButton";
+import NotificationsPrivacy from "@/components/NotificationsPrivacy";
 import ReportButton from "@/components/ReportButton";
 
 /** Set NEXT_PUBLIC_CONTACT_EMAIL in the website's settings to show an address here. */
@@ -60,6 +61,8 @@ export default function PrivacyPage() {
             breaks, the error itself and the same device details are sent without your name. Reports are deleted after 90 days.
           </p>
         </Part>
+
+        <NotificationsPrivacy />
 
         <Part title="On your own phone or computer">
           <p>

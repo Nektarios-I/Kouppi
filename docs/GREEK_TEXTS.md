@@ -1379,3 +1379,82 @@ The bot names (Bot 1) and "You" on your own seat are names, so they stay as they
 | Standard ({0}) | Κανονικό ({0}) |
 | High ({0}) | Μεγάλο ({0}) |
 | {0} of {1} | {0} {1} |
+
+## Switched features (shown only when the owner turns them on)
+
+| English | Greek |
+| --- | --- |
+| Tournaments | Τουρνουά |
+| All time | Από πάντα |
+| This month | Αυτόν τον μήνα |
+| Match over | Τέλος αγώνα |
+| Back to the tournament | Πίσω στο τουρνουά |
+| Final | Τελικός |
+| Semi-finals | Ημιτελικοί |
+| Quarter-finals | Προημιτελικοί |
+| The server restarted, so the tournament was cancelled. Nobody paid anything. | Ο διακομιστής ξεκίνησε ξανά, γι' αυτό το τουρνουά ακυρώθηκε. Κανείς δεν πλήρωσε τίποτα. |
+| Win every match and take the prize | Κέρδισε κάθε αγώνα και πάρε το έπαθλο |
+| Tournaments are not available | Τα τουρνουά δεν είναι διαθέσιμα |
+| Sign in to play in a tournament | Συνδέσου για να παίξεις σε τουρνουά |
+| Leave the tournament | Φύγε από το τουρνουά |
+| Open tournaments | Ανοικτά τουρνουά |
+| No tournaments now. Open one and tell your friends! | Δεν υπάρχουν τουρνουά τώρα. Άνοιξε ένα και πες το στους φίλους σου! |
+| How tournaments work | Πώς γίνονται τα τουρνουά |
+| Each match is between two players with equal chips. You win when the other player has no chips left or leaves. | Κάθε αγώνας είναι ανάμεσα σε δύο παίκτες με ίσες μάρκες. Κερδίζεις όταν ο άλλος μείνει χωρίς μάρκες ή φύγει. |
+| After 15 minutes, the player with more chips at the end of the round wins. | Μετά από 15 λεπτά, κερδίζει όποιος έχει περισσότερες μάρκες στο τέλος του γύρου. |
+| If both lose all their chips to the pot, chance decides who goes on. | Αν χάσουν και οι δύο όλες τις μάρκες τους στο ποτ, αποφασίζει η τύχη ποιος προχωρά. |
+| Be on this page when your match starts. If you are away for 2 minutes, you lose it. | Να είσαι σε αυτή τη σελίδα όταν αρχίζει ο αγώνας σου. Αν λείπεις 2 λεπτά, τον χάνεις. |
+| All entries go to the two finalists: 75% to the winner, 25% to the other. | Όλες οι συμμετοχές πάνε στους δύο του τελικού: 75% στον νικητή και 25% στον άλλο. |
+| Entries are paid when the tournament ends. Until then you cannot sit at a Career table. | Οι συμμετοχές πληρώνονται όταν τελειώσει το τουρνουά. Μέχρι τότε δεν μπορείς να καθίσεις σε τραπέζι καριέρας. |
+| Tournaments do not change your trophies or rating. | Τα τουρνουά δεν αλλάζουν τα τρόπαια ή τους βαθμούς σου. |
+| Open a tournament | Άνοιξε τουρνουά |
+| Entry in chips | Συμμετοχή σε μάρκες |
+| Open the tournament | Άνοιξε το τουρνουά |
+| Playing | Παίζεται |
+| Not known yet | Άγνωστο ακόμα |
+| Playing now | Παίζουν τώρα |
+| It starts by itself when it is full. Stay on this page. | Αρχίζει μόνο του όταν γεμίσει. Μείνε σε αυτή τη σελίδα. |
+| You are out. Your entry is paid when the tournament ends. | Αποκλείστηκες. Η συμμετοχή σου πληρώνεται όταν τελειώσει το τουρνουά. |
+| Back to your match | Πίσω στον αγώνα σου |
+| You won! Waiting for the other match to finish. | Κέρδισες! Περιμένουμε να τελειώσει ο άλλος αγώνας. |
+| Your match starts as soon as your opponent is on this page. | Ο αγώνας σου αρχίζει μόλις έρθει ο αντίπαλός σου σε αυτή τη σελίδα. |
+| Free seat | Ελεύθερη θέση |
+| At least 3 players are needed | Χρειάζονται τουλάχιστον 3 παίκτες |
+| The match starts when everyone here is Ready. It does not wait for free seats. | Ο αγώνας αρχίζει όταν όλοι εδώ είναι έτοιμοι. Δεν περιμένει να γεμίσουν οι ελεύθερες θέσεις. |
+| Seats at a table you open | Θέσεις στο τραπέζι που ανοίγεις |
+| KOUPPI can tell you on this device when a friend invites you to a table, when someone sends you a friend request, and when your tournament match is waiting. Nothing else. | Το ΚΟΥΠΠΙ μπορεί να σε ειδοποιεί σε αυτή τη συσκευή όταν ένας φίλος σε καλεί σε τραπέζι, όταν κάποιος σου στέλνει αίτημα φιλίας και όταν σε περιμένει ο αγώνας σου στο τουρνουά. Τίποτα άλλο. |
+| On an iPhone, first add KOUPPI to your Home Screen (Share, then “Add to Home Screen”), and open it from there. | Στο iPhone, πρόσθεσε πρώτα το ΚΟΥΠΠΙ στην οθόνη Αφετηρίας (Κοινή χρήση, μετά «Προσθήκη στην οθόνη Αφετηρίας») και άνοιξέ το από εκεί. |
+| This browser cannot receive notifications | Αυτός ο περιηγητής δεν μπορεί να λάβει ειδοποιήσεις |
+| Notifications are blocked. You can allow them in the settings of your browser or phone. | Οι ειδοποιήσεις είναι μπλοκαρισμένες. Μπορείς να τις επιτρέψεις στις ρυθμίσεις του περιηγητή ή του τηλεφώνου σου. |
+| On for this device | Ανοικτές σε αυτή τη συσκευή |
+| Off for this device | Κλειστές σε αυτή τη συσκευή |
+| Turn off | Κλείσε τις |
+| Turn on | Άνοιξέ τις |
+| Only if you turn them on: we keep the address your browser gives us for this device, its two keys and your language. The messages are encrypted and pass through the service of your browser: Google, Apple, Mozilla or Microsoft. Turning notifications off, signing out or deleting your account ends this. | Μόνο αν τις ανοίξεις: κρατάμε τη διεύθυνση που μας δίνει ο περιηγητής σου για αυτή τη συσκευή, τα δύο κλειδιά της και τη γλώσσα σου. Τα μηνύματα είναι κρυπτογραφημένα και περνούν από την υπηρεσία του περιηγητή σου: Google, Apple, Mozilla ή Microsoft. Αυτό σταματά όταν κλείσεις τις ειδοποιήσεις, όταν αποσυνδεθείς ή όταν διαγράψεις τον λογαριασμό σου. |
+| First place | Πρώτη θέση |
+| Second place | Δεύτερη θέση |
+| Third place | Τρίτη θέση |
+| Everyone starts each month with 0 points. Ranked matches add or remove points like trophies. Your trophies, rating and chips are never reset. | Όλοι αρχίζουν κάθε μήνα με 0 πόντους. Οι αγώνες κατάταξης δίνουν ή αφαιρούν πόντους όπως τα τρόπαια. Τα τρόπαια, οι βαθμοί και οι μάρκες σου δεν μηδενίζονται ποτέ. |
+| No ranked matches this month yet | Κανένας αγώνας κατάταξης ακόμα αυτόν τον μήνα |
+| Your medals | Τα μετάλλιά σου |
+| You are in a tournament. Finish or leave it first | Είσαι σε τουρνουά. Τελείωσέ το ή φύγε πρώτα |
+| Bigger tables are not available | Τα μεγαλύτερα τραπέζια δεν είναι διαθέσιμα |
+| You are already in a tournament | Είσαι ήδη σε τουρνουά |
+| Leave your Career table first | Φύγε πρώτα από το τραπέζι καριέρας |
+| This tournament has already started | Αυτό το τουρνουά έχει ήδη αρχίσει |
+| There are enough tournaments now. Please join one | Υπάρχουν αρκετά τουρνουά τώρα. Μπες σε ένα από αυτά |
+| You can leave only before the tournament starts | Μπορείς να φύγεις μόνο πριν αρχίσει το τουρνουά |
+| Notifications are not available | Οι ειδοποιήσεις δεν είναι διαθέσιμες |
+| Not enough chips. The entry may cost at most a quarter of your chips | Δεν έχεις αρκετές μάρκες. Η συμμετοχή κοστίζει το πολύ το ένα τέταρτο από όσες έχεις |
+| Enter for {0} chips | Μπες με {0} μάρκες |
+| Tournaments you won: {0} | Τουρνουά που κέρδισες: {0} |
+| Tournament for {0} | Τουρνουά για {0} |
+| Entry {0} | Συμμετοχή {0} |
+| Winner gets {0} | Ο νικητής παίρνει {0} |
+| Other finalist gets {0} | Ο δεύτερος παίρνει {0} |
+| Whoever is missing loses in {0} s | Όποιος λείπει χάνει σε {0} δ |
+| Wins {0} · Matches {1} | Νίκες {0} · Αγώνες {1} |
+| {0} points | {0} πόντοι |
+| The first three with at least {0} matches get a medal when the month ends. | Οι πρώτοι τρεις με τουλάχιστον {0} αγώνες παίρνουν μετάλλιο όταν τελειώσει ο μήνας. |
+| {0} wins the tournament | Κερδίζει το τουρνουά: {0} |
+| {0} goes to the next round | Περνά στον επόμενο γύρο: {0} |

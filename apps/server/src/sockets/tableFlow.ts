@@ -25,6 +25,7 @@ import {
 import { persistCasualFriendsSessionFromRoom } from "../casual/persistCasualSession.js";
 import { computeCareerResults } from "../career/careerResults.js";
 import { handleCareerGameEnd } from "../career/careerRoomManager.js";
+import { finishTournamentGame, tournamentTimeIsUp } from "../career/tournaments.js";
 import { getUserById } from "@kouppi/database";
 import { runSafely } from "../security/socketGuard.js";
 import { ROUND_RESULT_REVEAL_DELAY_MS } from "@kouppi/game-core";
@@ -55,6 +56,11 @@ export function createTableFlow(io: Server, skipCareerDatabase: boolean) {
     if (!room?.state || !room.career || room.career.settled) return;
     room.career.settled = true;
     const results = computeCareerResults(room);
+    if (room.metadata?.tournamentId) {
+      const news = finishTournamentGame(roomId, results, io);
+      if (news) emitSystemMessage(roomId, news);
+      return;
+    }
     handleCareerGameEnd(roomId, results, io);
     const winner = results.find((r) => r.chipsWon > 0);
     emitSystemMessage(
@@ -426,9 +432,17 @@ export function createTableFlow(io: Server, skipCareerDatabase: boolean) {
       closeRoomWithCareerTracking(roomId);
       return;
     }
+    if (!roomAfterDemote.sessionStats) roomAfterDemote.sessionStats = { handsPlayed: 0, biggestPot: 0 };
+    roomAfterDemote.sessionStats.handsPlayed += 1;
     if (roomAfterDemote.players.length < 2) {
       settleCareerMatch(roomId);
       io.to(roomId).emit("roundDecisionEnd", { started: false, reason: "not_enough_players" });
+      io.to(roomId).emit("sessionSummary", buildSessionSummary(roomAfterDemote));
+      return;
+    }
+    if (tournamentTimeIsUp(roomId)) {
+      settleCareerMatch(roomId);
+      io.to(roomId).emit("roundDecisionEnd", { started: false, reason: "time_is_up" });
       io.to(roomId).emit("sessionSummary", buildSessionSummary(roomAfterDemote));
       return;
     }
@@ -443,8 +457,6 @@ export function createTableFlow(io: Server, skipCareerDatabase: boolean) {
     if (roomAfterDemote.decision?.interval) clearInterval(roomAfterDemote.decision.interval);
     roomAfterDemote.decision = { active: true, deadlineTs: deadline, choices, timer: null, interval: null };
 
-    if (!roomAfterDemote.sessionStats) roomAfterDemote.sessionStats = { handsPlayed: 0, biggestPot: 0 };
-    roomAfterDemote.sessionStats.handsPlayed += 1;
     const summary = buildSessionSummary(roomAfterDemote);
     io.to(roomId).emit("sessionSummary", summary);
 
@@ -484,7 +496,8 @@ export function createTableFlow(io: Server, skipCareerDatabase: boolean) {
     // Determine who stays: players still in room (leave decisions already removed), and those whose choice === 'stay'
     const decision = room.decision;
     // Kick any remaining undecided players
-    const remainingIds = new Set(room.players.map(p => p.id));
+    // (not the last one: there is nothing left to decide)
+    const remainingIds = new Set(room.players.length < 2 ? [] : room.players.map(p => p.id));
     for (const pid of Array.from(remainingIds)) {
       const ch = decision.choices[pid];
       if (ch === null) {

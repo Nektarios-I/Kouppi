@@ -14,6 +14,11 @@ export function rememberAccount(socket: Socket, payload: unknown): void {
   void socket.join(channel(account.userId));
 }
 
+/** Has the account KOUPPI open somewhere? */
+export function isConnected(io: Server, userId: string): boolean {
+  return (io.sockets.adapter.rooms.get(channel(userId))?.size ?? 0) > 0;
+}
+
 /** End every connection of an account. */
 export function disconnectAccount(io: Server | undefined, userId: string): void {
   io?.in(channel(userId)).disconnectSockets(true);

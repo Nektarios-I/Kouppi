@@ -4,6 +4,7 @@
 
 import { Server, Socket } from "socket.io";
 import { verifyActiveAuthToken } from "../auth/verifyActiveAuth.js";
+import { notify } from "../notifications/push.js";
 import { checkEventRateLimit, recordEvent } from "../security/rateLimit.js";
 import {
   getUserById,
@@ -159,6 +160,7 @@ export function registerFriendHandlers(io: Server, socket: Socket): void {
         roomId: payload.roomId,
         timestamp: Date.now(),
       });
+      notify(io, payload.friendId, { kind: "invite", from: { id: user.userId, name: user.username }, code: payload.roomCode });
       cb?.(null);
     }
   );

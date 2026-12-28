@@ -222,7 +222,7 @@ export function registerPlayHandlers(connection: Connection): void {
 
       // Check if all decided (for remaining players)
       const undecided = room.players.some(p => room.decision!.choices[p.id] === null);
-      if (!undecided) {
+      if (!undecided || room.players.length < 2) {
         resolveDecisionPhase(resolvedId);
       }
       cb ? cb(null) : undefined;

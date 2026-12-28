@@ -158,7 +158,7 @@ interface CareerLobbyState {
   setReady: (token: string, ready: boolean) => Promise<boolean>;
   listWaitingRooms: (token: string, anteId?: string) => Promise<void>;
   browseAllWaitingRooms: (token: string) => Promise<void>;
-  createWaitingRoom: (token: string, anteId: string) => Promise<boolean>;
+  createWaitingRoom: (token: string, anteId: string, seats?: number) => Promise<boolean>;
   joinWaitingRoom: (token: string, roomId: string) => Promise<boolean>;
   clearError: () => void;
   /** Clear waiting/game session pointers after leaving a Career in-game room. */
@@ -695,7 +695,7 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
     return get().listWaitingRooms(token);
   },
 
-  createWaitingRoom: async (token: string, anteId: string): Promise<boolean> => {
+  createWaitingRoom: async (token: string, anteId: string, seats = 2): Promise<boolean> => {
     const { socket, isJoiningRoom } = get();
     if (!socket?.connected) {
       set({ error: "Not connected to server" });
@@ -707,7 +707,7 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
       (finish) => {
         socket.emit(
           "career:createWaitingRoom",
-          { token, anteId },
+          { token, anteId, ...(seats > 2 ? { seats } : {}) },
           (err: unknown, data?: unknown) => {
             const parsed = parseSocketAck<{
               success?: boolean;
@@ -736,7 +736,7 @@ export const useCareerLobbyStore = create<CareerLobbyState>((set, get) => ({
                   status: "waiting",
                   players: [],
                   playerCount: 1,
-                  maxPlayers: 2,
+                  maxPlayers: seats,
                   autoStartAt: null,
                   secondsRemaining: null,
                 },

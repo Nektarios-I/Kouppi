@@ -58,6 +58,8 @@ function careerPlayerCosmetics(userId: string) {
 }
 import { verifyActiveAuthToken } from "../auth/verifyActiveAuth.js";
 import type { TableConfig } from "@kouppi/game-core";
+import { isOn } from "../config/features.js";
+import { tournamentOf } from "./tournaments.js";
 
 // Store socket -> userId mapping for authenticated sockets
 const authenticatedSockets = new Map<string, { userId: string; username: string }>();
@@ -91,6 +93,8 @@ function getSocketUser(socket: Socket): { userId: string; username: string } | n
 const ANY_OPPONENT_AFTER_SECONDS = 45;
 
 type Account = NonNullable<ReturnType<typeof getUserById>>;
+
+const IN_TOURNAMENT = { code: "in_tournament", message: "You are in a tournament. Finish or leave it first" };
 
 const notEnoughChips = (buyIn: number) => ({
   code: "insufficient_bankroll",
@@ -136,6 +140,7 @@ function findOpenTable(
       const host = room.players[0];
       return (
         room.status === "waiting" &&
+        room.maxPlayers === 2 &&
         room.players.length === 1 &&
         host !== undefined &&
         io.sockets.sockets.has(host.socketId) &&
@@ -298,6 +303,10 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
         return;
       }
 
+      if (tournamentOf(user.id)) {
+        cb ? cb(IN_TOURNAMENT) : socket.emit("career:error", IN_TOURNAMENT);
+        return;
+      }
       // Check if already in a room
       const currentRoom = getRoomBySocket(socket.id) ?? getCareerRoomByUserId(user.id);
       if (currentRoom) {
@@ -349,6 +358,10 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
       const user = auth && getUserById(auth.userId);
       if (!user) {
         cb?.({ code: "auth_failed", message: "Authentication required" });
+        return;
+      }
+      if (tournamentOf(user.id)) {
+        cb?.(IN_TOURNAMENT);
         return;
       }
       if (getRoomBySocket(socket.id) ?? getCareerRoomByUserId(user.id)) {
@@ -513,8 +526,12 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
    */
   socket.on(
     "career:createWaitingRoom",
-    (payload: { token: string; anteId: string }, cb?: (err: unknown, data?: unknown) => void) => {
+    (payload: { token: string; anteId: string; seats?: number }, cb?: (err: unknown, data?: unknown) => void) => {
       try {
+        if ((payload.seats ?? 2) > 2 && !isOn("tables")) {
+          cb?.({ code: "not_available", message: "Bigger tables are not available" });
+          return;
+        }
         const auth = authenticateSocket(socket, payload.token);
         if (!auth) {
           const err = { code: "auth_failed", message: "Authentication required" };
@@ -525,6 +542,10 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
         if (!user) {
           const err = { code: "user_not_found", message: "User not found" };
           cb ? cb(err) : socket.emit("career:error", err);
+          return;
+        }
+        if (tournamentOf(user.id)) {
+          cb ? cb(IN_TOURNAMENT) : socket.emit("career:error", IN_TOURNAMENT);
           return;
         }
         const anteOption = getAnteOptionById(payload.anteId);
@@ -575,7 +596,7 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
           return;
         }
 
-        const room = createCareerRoom(payload.anteId);
+        const room = createCareerRoom(payload.anteId, payload.seats);
         if (!room) {
           const err = { code: "create_failed", message: "Could not create waiting table" };
           cb ? cb(err) : socket.emit("career:error", err);
@@ -621,6 +642,10 @@ export function registerCareerHandlers(io: Server, socket: Socket, defaultConfig
         if (!user) {
           const err = { code: "user_not_found", message: "User not found" };
           cb ? cb(err) : socket.emit("career:error", err);
+          return;
+        }
+        if (tournamentOf(user.id)) {
+          cb ? cb(IN_TOURNAMENT) : socket.emit("career:error", IN_TOURNAMENT);
           return;
         }
         const target = getCareerRoom(payload.roomId);

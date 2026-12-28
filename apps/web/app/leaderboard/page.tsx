@@ -8,6 +8,8 @@ import { LobbyShell, LobbyCard, LobbyEmpty } from "@/components/game/LobbyUI";
 import { HudButton } from "@/components/game/HudButton";
 import { getServerUrl } from "@/lib/serverUrl";
 import { Avatar } from "@/components/AvatarPicker";
+import SeasonRanking from "@/components/SeasonRanking";
+import { useServerFeatures } from "@/lib/features";
 
 const ARENAS = [
   { id: 0, name: "Everyone", color: "#d4af37" },
@@ -43,6 +45,8 @@ export default function LeaderboardPage() {
   const [hasMore, setHasMore] = useState(false);
 
   const limit = 25;
+  const { seasons } = useServerFeatures();
+  const [thisMonth, setThisMonth] = useState(false);
 
   useEffect(() => {
     fetchLeaderboard();
@@ -91,6 +95,19 @@ export default function LeaderboardPage() {
         <p className="text-gray-400 font-ui">Top players ranked by trophies</p>
       </div>
 
+      {seasons && (
+        <div className="flex justify-center gap-2 mb-6">
+          <HudButton variant={thisMonth ? "ghost" : "primary"} aria-pressed={!thisMonth} onClick={() => setThisMonth(false)}>
+            All time
+          </HudButton>
+          <HudButton variant={thisMonth ? "primary" : "ghost"} aria-pressed={thisMonth} onClick={() => setThisMonth(true)}>
+            This month
+          </HudButton>
+        </div>
+      )}
+
+      {seasons && thisMonth ? <SeasonRanking /> : (
+      <>
       <div className="flex flex-wrap justify-center gap-2 mb-6">
         {ARENAS.map((arena) => (
           <button
@@ -208,6 +225,8 @@ export default function LeaderboardPage() {
             Next →
           </HudButton>
         </div>
+      )}
+      </>
       )}
     </LobbyShell>
   );

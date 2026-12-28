@@ -182,6 +182,8 @@ type RemoteStore = {
   
   // Round end state
   roundEnded: boolean;
+  /** No new round starts at this table. */
+  tableOver: boolean;
   sessionSummary: SessionSummary | null;
   // Round decision state (stay/leave + countdown)
   roundDecision: { active: boolean; remaining: number; deadlineTs: number; choices: Record<string, "stay"|"leave"|null> } | null;
@@ -277,6 +279,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
   state: null,
   turnTimer: null,
   roundEnded: false,
+  tableOver: false,
   roundDecision: null,
   sessionSummary: null,
   playerTimeout: null,
@@ -334,6 +337,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         roomConfig: null,
         turnTimer: null,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         playerTimeout: null,
         chatMessages: [],
@@ -389,6 +393,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           state: null,
           gameStarted: false,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           turnTimer: null,
           pendingIntent: null,
@@ -456,6 +461,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           roomConfig: null,
           turnTimer: null,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           playerTimeout: null,
           chatMessages: [],
@@ -509,6 +515,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       set((prev) => ({
         roundDecision: null,
         roundEnded: data.started ? false : prev.roundEnded,
+        tableOver: !data.started,
       }));
     });
 
@@ -534,6 +541,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         state: null,
         gameStarted: false,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         sessionSummary: null,
         turnTimer: null,
@@ -639,6 +647,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         roomConfig: null,
         turnTimer: null,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         playerTimeout: null,
         chatMessages: [],
@@ -676,6 +685,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       roomConfig: null,
       turnTimer: null,
       roundEnded: false,
+      tableOver: false,
       roundDecision: null,
       playerTimeout: null,
       chatMessages: [],
@@ -962,6 +972,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         roomConfig: null,
         turnTimer: null,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         playerTimeout: null,
         chatMessages: [],
@@ -993,6 +1004,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           roomConfig: null,
           turnTimer: null,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           playerTimeout: null,
           chatMessages: [],
@@ -1069,6 +1081,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           set({ 
             state: snap,
             roundEnded: false,
+            tableOver: false,
             sessionSummary: null,
             turnTimer: null,
             lastError: null,
@@ -1093,6 +1106,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             state: null,
             gameStarted: false,
             roundEnded: false,
+            tableOver: false,
             roundDecision: null,
             sessionSummary: null,
             turnTimer: null,
@@ -1274,6 +1288,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       roomConfig: null,
       turnTimer: null,
       roundEnded: false,
+      tableOver: false,
       roundDecision: null,
       playerTimeout: null,
       chatMessages: [],
