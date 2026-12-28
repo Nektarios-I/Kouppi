@@ -2419,7 +2419,7 @@ body {
   --gs-utility-h: 3.25rem;
   --gs-dock-h: clamp(8rem, 20dvh, 10rem);
   --gs-gutter: 0.5rem;
-  --gs-table-max-h: calc(100dvh - var(--gs-utility-h) - var(--gs-dock-h) - (var(--gs-gutter) * 2));
+  --gs-table-max-h: calc(100dvh - var(--gs-utility-h) - var(--gs-dock-h) - (var(--gs-gutter) * 4));
   position: relative;
   display: flex;
   flex: 1 1 auto;
