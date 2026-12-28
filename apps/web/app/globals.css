@@ -803,7 +803,7 @@ body {
 }
 
 .hud-badge-muted {
-  @apply text-gray-500 border-white/5 bg-black/20;
+  @apply text-gray-400 border-white/5 bg-black/20;
 }
 
 .hud-timer {
@@ -836,7 +836,7 @@ body {
 }
 
 .hud-timer-label {
-  @apply text-[10px] text-gray-500 uppercase tracking-wider;
+  @apply text-[10px] text-gray-400 uppercase tracking-wider;
 }
 
 .hud-result-banner {
@@ -1101,7 +1101,7 @@ body {
 }
 
 .hud-chip-quick-label {
-  @apply text-gray-500 text-[10px] uppercase tracking-wide;
+  @apply text-gray-400 text-[10px] uppercase tracking-wide;
 }
 
 .hud-chip-quick-value {
@@ -1134,7 +1134,7 @@ body {
 }
 
 .game-action-hint {
-  @apply text-center text-[11px] text-gray-500 mt-3;
+  @apply text-center text-[11px] text-gray-400 mt-3;
 }
 
 /* HUD buttons */
@@ -1314,7 +1314,7 @@ body {
 }
 
 .game-log-count {
-  @apply text-xs px-2 py-0.5 rounded-full bg-black/40 text-gray-500 border border-white/10;
+  @apply text-xs px-2 py-0.5 rounded-full bg-black/40 text-gray-400 border border-white/10;
 }
 
 .game-log-body {
@@ -1322,7 +1322,7 @@ body {
 }
 
 .game-log-line {
-  @apply text-sm text-gray-500 py-1 border-b border-white/5 last:border-0;
+  @apply text-sm text-gray-400 py-1 border-b border-white/5 last:border-0;
 }
 
 .sr-only {
@@ -3739,4 +3739,62 @@ select {
 .game-action-bet-input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* The tutorial */
+.learn-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.learn-text h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.learn-text p {
+  min-height: 4.5em;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #e5e7eb;
+  outline: none;
+}
+.learn-dock .hud-btn {
+  min-height: 48px;
+}
+.learn-end {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.learn-this {
+  outline: 3px solid var(--gold-light, #f0d060);
+  outline-offset: 2px;
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .learn-dock { gap: 0.35rem; }
+  .learn-text h1 { font-size: 1rem; }
+  .learn-text p { font-size: 0.82rem; }
+}
+
+.language-switch {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.game-settings-section .language-switch {
+  margin-inline: 0;
+}
+.language-switch button {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  font-size: 0.9rem;
+  color: #d1d5db;
+}
+.language-switch button[aria-pressed="true"] {
+  background: rgba(212, 175, 55, 0.22);
+  color: var(--gold-light, #f0d060);
+  font-weight: 700;
 }

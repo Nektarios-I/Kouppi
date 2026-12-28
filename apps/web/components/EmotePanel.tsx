@@ -96,7 +96,7 @@ export default function EmotePanel() {
             ))}
           </div>
 
-          <p className="text-xs text-gray-500 mt-3 text-center font-ui">
+          <p className="text-xs text-gray-400 mt-3 text-center font-ui">
             Click an emote to send it to all players
           </p>
         </div>

@@ -32,7 +32,7 @@ function clampBet(value: number, min: number, max: number) {
 function ActionAmountLabel({ label, amount }: { label: string; amount: number | string }) {
   return (
     <span className="game-action-btn-stack">
-      <span className="game-action-btn-label">{label}</span>
+      <span className="game-action-btn-label">{label}</span>{" "}
       <span className="game-action-btn-amount tabular-nums">{amount}</span>
     </span>
   );
@@ -155,9 +155,9 @@ export default function GameActionPanel({
               className={`hud-chip-quick ${bet === q.value ? "hud-chip-quick-active" : ""}`}
               disabled={disabled || q.value > maxBet || q.value < minBet}
               onClick={() => onBetChange(clampBet(q.value, minBet, maxBet))}
-              aria-label={`Set bet to ${q.value}`}
+              aria-label={`${q.label} ${q.value}, set the bet`}
             >
-              <span className="hud-chip-quick-label">{q.label}</span>
+              <span className="hud-chip-quick-label">{q.label}</span>{" "}
               <span className="hud-chip-quick-value tabular-nums">{q.value}</span>
             </button>
           ))}
@@ -211,7 +211,7 @@ export default function GameActionPanel({
             variant="kouppi"
             onClick={() => setAsking("kouppi")}
             disabled={disabled || !canKouppi}
-            aria-label={`KOUPPI all-in ${pot}`}
+            aria-label={`KOUPPI ${pot}, all in`}
             title={canKouppi ? `Take the pot (${pot})` : "Cannot KOUPPI"}
           >
             <ActionAmountLabel label="KOUPPI" amount={pot} />

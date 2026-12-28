@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import TableThemeSelector from "@/components/game/TableThemeSelector";
+import Link from "next/link";
 import { HudButton } from "@/components/game/HudButton";
 import InfoTooltip from "@/components/game/InfoTooltip";
 import {
@@ -276,7 +277,7 @@ export default function SettingsDialog({
                 </option>
               ))}
             </select>
-            <span className="text-xs text-gray-500">Choose how many full decks are mixed together.</span>
+            <span className="text-xs text-gray-400">Choose how many full decks are mixed together.</span>
           </label>
 
           <div className="flex flex-col gap-2">
@@ -301,7 +302,7 @@ export default function SettingsDialog({
                     All cards go back and are shuffled before each round.
                   </InfoTooltip>
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-gray-400">
                   All cards go back and are shuffled before each round.
                 </span>
               </span>
@@ -321,7 +322,7 @@ export default function SettingsDialog({
                     Played cards stay out until few cards are left.
                   </InfoTooltip>
                 </span>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-gray-400">
                   Played cards stay out until few cards are left.
                 </span>
               </span>
@@ -332,6 +333,11 @@ export default function SettingsDialog({
         </div>
         </details>
 
+        <p className="mt-4 text-center text-sm font-ui">
+          <Link href="/learn" className="inline-block py-2 text-gold hover:text-gold-light underline">
+            New here? Learn KOUPPI in one minute
+          </Link>
+        </p>
         <div className="game-modal-footer">
           <HudButton variant="primary" size="lg" fullWidth onClick={start}>
             Start Game

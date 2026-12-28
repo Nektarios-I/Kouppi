@@ -1,5 +1,6 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
@@ -115,7 +116,7 @@ export default function CreateRoomDialog({
   };
 
   return (
-    <div className="modal-overlay z-50">
+    <ModalOverlay label="Create New Room" onClose={onClose}>
       <div className="game-modal-panel w-full max-w-lg relative">
         <div className="game-modal-header">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-gold-light tracking-wide">
@@ -284,7 +285,7 @@ export default function CreateRoomDialog({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">Choose how many full decks are mixed together.</p>
+            <p className="text-xs text-gray-400 mt-1">Choose how many full decks are mixed together.</p>
           </LobbyField>
 
           <LobbyField
@@ -311,7 +312,7 @@ export default function CreateRoomDialog({
                       All cards go back in and are shuffled before the next round.
                     </InfoTooltip>
                   </span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-gray-400">
                     All cards go back and are shuffled before each round.
                   </span>
                 </span>
@@ -333,7 +334,7 @@ export default function CreateRoomDialog({
                       Used cards stay out until few cards are left. Then all are shuffled again.
                     </InfoTooltip>
                   </span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-gray-400">
                     Played cards stay out until few cards are left.
                   </span>
                 </span>
@@ -386,6 +387,6 @@ export default function CreateRoomDialog({
           </HudButton>
         </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 }

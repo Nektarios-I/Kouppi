@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const webPort = process.env.PLAYWRIGHT_WEB_PORT ?? "3000";
 const webUrl = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${webPort}`;
 
-const PHONE_TESTS = /(phone|table-layout|friends)\.spec\.ts/;
+const PHONE_TESTS = /(phone|table-layout|friends|learn|greek|access)\.spec\.ts/;
 
 /**
  * Minimal Playwright smoke config.

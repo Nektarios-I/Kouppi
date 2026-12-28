@@ -8,18 +8,20 @@ const FOCUSABLE =
 export function useOverlayDialog(open: boolean, onClose: () => void) {
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    first?.focus();
+    const trigger = triggerRef.current;
+    const before = document.activeElement as HTMLElement | null;
+    if (!panel?.contains(before)) panel?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !panel) return;
@@ -37,12 +39,11 @@ export function useOverlayDialog(open: boolean, onClose: () => void) {
     };
 
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (wasOpenRef.current && !open) triggerRef.current?.focus();
-    wasOpenRef.current = open;
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const back = trigger ?? triggerRef.current ?? before;
+      if (back?.isConnected && !panel?.contains(back)) back.focus();
+    };
   }, [open]);
 
   return { panelRef, triggerRef };

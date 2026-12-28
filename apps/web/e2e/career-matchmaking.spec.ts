@@ -32,12 +32,12 @@ test("a full match: Play, a lost connection, and the ranking afterwards", async 
   for (let i = 0; i < 80 && !(await empty.isVisible()) && (await a.me()).gamesPlayed === 0; i++) {
     for (const p of [a, b]) {
       if (!(await button(p, /^Pass turn/).isVisible())) continue;
-      const kouppi = button(p, /^KOUPPI all-in/);
+      const kouppi = button(p, /^KOUPPI \d+, all in/);
       if ((await kouppi.isVisible()) && (await kouppi.isEnabled())) {
         await kouppi.click();
         await button(p, /^Yes, KOUPPI/).click({ delay: 400 });
       } else {
-        await button(p, /^Set bet to/).last().click();
+        await button(p, /, set the bet$/).last().click();
         await button(p, /^Bet \d+/).click();
       }
     }

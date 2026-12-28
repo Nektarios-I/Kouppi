@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/i18n";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { HudButton } from "@/components/game/HudButton";
 import { LobbyAlert, LobbyCard, LobbyEmpty, LobbyField, LobbyHeader, LobbyInput, LobbyShell } from "@/components/game/LobbyUI";
@@ -45,7 +46,7 @@ export default function OwnerPage() {
     if (reply.ok) await load();
   };
   const block = (username: string, blocked: boolean) => {
-    if (blocked && !window.confirm(`Block ${username}? They are signed out at once and cannot sign in again.`)) return;
+    if (blocked && !window.confirm(translate(`Block ${username}? They are signed out at once and cannot sign in again.`))) return;
     void run("owner/block", { username, blocked });
   };
 
@@ -112,7 +113,7 @@ export default function OwnerPage() {
               <ul className="space-y-2">
                 {data.blocked.map((u) => (
                   <li key={u.id} className="flex items-center justify-between gap-3 text-sm text-gray-200">
-                    <span className="truncate">{u.username}</span>
+                    <span translate="no" className="truncate">{u.username}</span>
                     <HudButton size="sm" variant="ghost" onClick={() => block(u.username, false)}>
                       Unblock
                     </HudButton>

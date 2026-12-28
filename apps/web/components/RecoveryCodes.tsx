@@ -22,7 +22,7 @@ export default function RecoveryCodes({ codes, onDone }: { codes: string[]; onDo
       <ul className="grid grid-cols-2 gap-2" aria-label="Recovery codes">
         {codes.map((code) => (
           <li key={code} className="rounded-lg border border-white/10 bg-black/40 px-1 py-2 text-center font-mono text-[11px] sm:text-sm whitespace-nowrap text-gold-light select-all">
-            {code}
+            <span translate="no">{code}</span>
           </li>
         ))}
       </ul>

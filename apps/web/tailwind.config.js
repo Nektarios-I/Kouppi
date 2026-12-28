@@ -48,7 +48,7 @@ module.exports = {
         },
       },
       fontFamily: {
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        display: ["var(--font-display-greek)", "var(--font-display)", "system-ui", "sans-serif"],
         ui: ["var(--font-ui)", "system-ui", "sans-serif"],
       },
       boxShadow: {

@@ -75,7 +75,7 @@ export function AnteProgressionControls({
           {advanced ? "Hide details" : "Change details"}
         </button>
       </div>
-      <p className="text-xs text-gray-500">{formatAnteProgressionSummary({ ...value, startingAnte })}</p>
+      <p className="text-xs text-gray-400">{formatAnteProgressionSummary({ ...value, startingAnte })}</p>
 
       {advanced && (
         <div className="grid sm:grid-cols-2 gap-3">

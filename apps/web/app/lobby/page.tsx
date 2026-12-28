@@ -1,5 +1,6 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import React, { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -263,6 +264,12 @@ export default function LobbyPage() {
       )
     : spectatorRooms;
 
+  const closePasswordWindow = () => {
+    setPasswordModalOpen(false);
+    setPasswordInput("");
+    setPasswordError(null);
+  };
+
   return (
     <LobbyShell>
       <ConnectionStatusBanner />
@@ -287,7 +294,7 @@ export default function LobbyPage() {
                 size="lg"
               />
               <div>
-                <div className="font-ui font-semibold text-white">{playerName}</div>
+                <div translate="no" className="font-ui font-semibold text-white">{playerName}</div>
                 <div className="text-sm text-gray-400">Ready to play</div>
               </div>
             </div>
@@ -329,7 +336,7 @@ export default function LobbyPage() {
           <p className="text-sm text-gray-400 font-ui mb-3">
             {casualStats && casualStats.gamesPlayed > 0 ? (
               <>
-                <strong className="text-gold-light">{casualStats.gamesPlayed}</strong> friends games played
+                Games with friends: <strong className="text-gold-light">{casualStats.gamesPlayed}</strong>
                 {casualStats.mvpCount > 0 && (
                   <>
                     {" "}
@@ -360,7 +367,7 @@ export default function LobbyPage() {
       {persistedRoom && !activeRoomId && playerName && (
         <LobbyCard title="Resume Game" icon="↻">
           <p className="text-sm text-gray-400 font-ui mb-3">
-            You were in room <strong className="text-gold-light">{persistedRoom.code}</strong>
+            You were in room <strong translate="no" className="text-gold-light">{persistedRoom.code}</strong>
           </p>
           <HudButton
             variant="success"
@@ -393,7 +400,7 @@ export default function LobbyPage() {
           >
             Create Room
           </HudButton>
-          <span className="text-gray-500 text-sm font-ui text-center hidden lg:block">or</span>
+          <span className="text-gray-400 text-sm font-ui text-center hidden lg:block">or</span>
           <div className="flex flex-1 flex-col sm:flex-row gap-3 min-w-0">
             <LobbyInput
               placeholder="Enter room code to join…"
@@ -427,7 +434,7 @@ export default function LobbyPage() {
         icon="♣"
         badge={
           <span className="hud-badge">
-            {waitingRooms.length} room{waitingRooms.length !== 1 ? "s" : ""}
+            {waitingRooms.length}
           </span>
         }
       >
@@ -555,7 +562,7 @@ export default function LobbyPage() {
       <CreateRoomDialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)} />
 
       {passwordModalOpen && (
-        <div className="modal-overlay z-50">
+        <ModalOverlay label="Private Room" onClose={closePasswordWindow}>
           <PreGameCard
             title="Private Room"
             subtitle={
@@ -583,11 +590,7 @@ export default function LobbyPage() {
             <div className="game-modal-footer flex justify-end gap-3">
               <HudButton
                 variant="ghost"
-                onClick={() => {
-                  setPasswordModalOpen(false);
-                  setPasswordInput("");
-                  setPasswordError(null);
-                }}
+                onClick={closePasswordWindow}
                 disabled={joining}
               >
                 Cancel
@@ -607,7 +610,7 @@ export default function LobbyPage() {
               </HudButton>
             </div>
           </PreGameCard>
-        </div>
+        </ModalOverlay>
       )}
     </LobbyShell>
   );

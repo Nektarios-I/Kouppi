@@ -115,7 +115,7 @@ export default function PlayerSeat({
             {player.isCurrentTurn && <span className="player-seat__turn-pip" aria-hidden="true" />}
           </div>
           <div className="min-w-0 flex-1 font-ui">
-            <span className="player-seat__compact-name" title={player.name}>
+            <span translate="no" className="player-seat__compact-name" title={player.name}>
               {player.name}
             </span>
             <span
@@ -178,7 +178,7 @@ export default function PlayerSeat({
               className="player-seat__name font-ui truncate"
               title={player.name}
             >
-              {displayName}
+              <span translate="no">{displayName}</span>
             </span>
             {player.badge && (
               <span className="text-[9px] font-ui uppercase tracking-wide px-1 rounded border border-gold/35 text-gold shrink-0">
@@ -234,7 +234,7 @@ export default function PlayerSeat({
       )}
       {player.isCurrentTurn && !player.isMe && (
         <span className="sr-only" aria-live="polite">
-          {player.name}&apos;s turn
+          {`${player.name}'s turn`}
         </span>
       )}
     </div>

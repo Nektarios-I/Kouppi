@@ -348,7 +348,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
               status: (
                 <span
                   className={
-                    c === "stay" ? "text-success text-xs" : c === "leave" ? "text-error text-xs" : "text-gray-500 text-xs"
+                    c === "stay" ? "text-success text-xs" : c === "leave" ? "text-error text-xs" : "text-gray-400 text-xs"
                   }
                 >
                   {c === "stay" ? "Stay" : c === "leave" ? "Leave" : "…"}
@@ -382,7 +382,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
             status: (
               <span
                 className={
-                  c === "stay" ? "text-success text-xs" : c === "leave" ? "text-error text-xs" : "text-gray-500 text-xs"
+                  c === "stay" ? "text-success text-xs" : c === "leave" ? "text-error text-xs" : "text-gray-400 text-xs"
                 }
               >
                 {c === "stay" ? "Stay" : c === "leave" ? "Leave" : "…"}
@@ -512,7 +512,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
                   : `Remove ${player.name}`
               }
             >
-              Kick {player.name}
+              Kick <span translate="no">{player.name}</span>
             </HudButton>
           ))}
         <HudButton variant="danger" size="sm" onClick={handleCloseRoom}>
@@ -544,7 +544,7 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
             turnTimer={turnTimer && !awaitingNext ? turnTimer : null}
             badges={
               <span className="game-utility-room font-ui">
-                {roomId} · {spectatorsInRoom.length} watching
+                <span translate="no">{roomId}</span> · {spectatorsInRoom.length} watching
               </span>
             }
             history={
@@ -563,12 +563,12 @@ function MultiplayerTableBody({ corner }: { corner?: React.ReactNode }) {
                   details: [
                     `Room ${roomId}`,
                     `Ante ${gameState.config.ante}`,
-                    `${gameState.config.deckCount ?? 1} deck${(gameState.config.deckCount ?? 1) > 1 ? "s" : ""}`,
+                    `Decks: ${gameState.config.deckCount ?? 1}`,
                     gameState.config.shufflePolicy === "CONTINUOUS_SHOE"
                       ? "Continuous shoe"
                       : "Fresh deck each round",
                     `Minimum bet ${minBet}`,
-                    `${spectatorsInRoom.length} spectators`,
+                    `Spectators: ${spectatorsInRoom.length}`,
                   ],
                 }}
               />

@@ -42,7 +42,7 @@ test("sign up, save the codes, forget the password, come back, and delete the ac
   await expect(button(page, "Logout")).toBeVisible();
 
   await button(page, "Account").click();
-  await expect(page.getByText("You have 7 unused codes.")).toBeVisible();
+  await expect(page.getByText("Unused codes: 7")).toBeVisible();
   await button(page, "Delete my account").click();
   await page.getByLabel("Your password").fill("wrong-password");
   await button(page, "Delete for good").click();

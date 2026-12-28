@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/i18n";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useRemoteGameStore, type AvatarConfig } from "@/store/remoteGameStore";
@@ -367,7 +368,7 @@ export default function RoomPage() {
   };
 
   const handleCloseRoom = async () => {
-    if (!window.confirm("Close this room for everyone?")) return;
+    if (!window.confirm(translate("Close this room for everyone?"))) return;
     const result = await closeRoomAsHost();
     if (!result.success) {
       showToast(result.error || "Could not close room", "error");
@@ -384,7 +385,7 @@ export default function RoomPage() {
   };
 
   const handleBanPlayer = async (targetId: string) => {
-    if (!window.confirm("Ban this player from rejoining this room?")) return;
+    if (!window.confirm(translate("Ban this player from rejoining this room?"))) return;
     const result = await banPlayer(targetId);
     if (result.success) showToast("Player banned from room", "warning");
     else showToast(result.error || "Could not ban player", "error");
@@ -407,7 +408,7 @@ export default function RoomPage() {
       <PreGameShell>
         <PreGameCard
           title="Enter Your Name"
-          subtitle={<>To join room: <strong className="text-gold-light">{decodedRoomId}</strong></>}
+          subtitle={<>To join room: <strong translate="no" className="text-gold-light">{decodedRoomId}</strong></>}
         >
           {nameRefused && <LobbyAlert variant="error">{formatSocketError(joinErrorCode!)}</LobbyAlert>}
           <div className="flex flex-col sm:flex-row gap-3">
@@ -533,7 +534,7 @@ export default function RoomPage() {
         chatMutedPlayerIds={chatMutedPlayerIds}
         tableRulesSummary={
           roomConfig
-            ? `${roomConfig.deckCount ?? 1} deck${(roomConfig.deckCount ?? 1) > 1 ? "s" : ""} · ${
+            ? `Decks: ${roomConfig.deckCount ?? 1} · ${
                 roomConfig.shufflePolicy === "CONTINUOUS_SHOE"
                   ? "cards stay out until few are left"
                   : "fresh deck every round"

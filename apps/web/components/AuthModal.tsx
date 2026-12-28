@@ -1,5 +1,6 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import { useState } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
@@ -101,7 +102,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay z-50">
+    <ModalOverlay label={newCodes ? "Save Your Codes" : TEXT[mode].title} onClose={newCodes ? () => {} : close}>
       <div className="game-modal-panel w-full max-w-md relative">
         <button
           type="button"
@@ -249,6 +250,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
         </>
         )}
       </div>
-    </div>
+    </ModalOverlay>
   );
 }

@@ -31,9 +31,12 @@ export default function HowToPlay() {
           </li>
           <li>Round ends only when pot is 0.</li>
         </ul>
-        <div className="mt-6 flex gap-3">
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/learn">
+            <HudButton variant="success">Learn at the table</HudButton>
+          </Link>
           <Link href="/lobby">
-            <HudButton variant="success">Play Multiplayer</HudButton>
+            <HudButton variant="ghost">Play Multiplayer</HudButton>
           </Link>
           <Link href="/">
             <HudButton variant="ghost">Home</HudButton>

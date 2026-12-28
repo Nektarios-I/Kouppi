@@ -32,7 +32,7 @@ export function RoundEndPanel({
 }: RoundEndPanelProps) {
   return (
     <div className="modal-overlay z-[70]">
-      <div className="game-modal-panel w-full max-w-md" role="dialog" aria-modal="true">
+      <div className="game-modal-panel w-full max-w-md" role="dialog" aria-modal="true" aria-label={title}>
         <div className="game-modal-header">
           <h2 className="font-display text-2xl font-bold text-gold-light tracking-wide text-center">
             {title}
@@ -69,7 +69,7 @@ export function RoundEndPanel({
               >
                 <span className="font-ui text-sm truncate">
                   <span className="text-gold/50 mr-2">#{i + 1}</span>
-                  {row.name}
+                  <span translate="no">{row.name}</span>
                   {row.isMe && <span className="text-gold text-xs ml-1">(you)</span>}
                 </span>
                 <span className="flex items-center gap-2 shrink-0">
@@ -101,7 +101,7 @@ export function GameLog({ entries, maxVisible = 15 }: GameLogProps) {
       </summary>
       <div className="game-log-body font-ui">
         {visible.length === 0 ? (
-          <p className="text-gray-500 text-sm">No events yet.</p>
+          <p className="text-gray-400 text-sm">No events yet.</p>
         ) : (
           visible.map((line, i) => (
             <div key={i} className="game-log-line">

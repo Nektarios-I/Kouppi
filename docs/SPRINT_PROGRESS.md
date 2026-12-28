@@ -19,8 +19,8 @@ It is public: no secrets, and no details of security problems that are not fixed
 | 3 Game and ranking | `fix/stage-3-ranking` | Done, pull request open |
 | 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Done, pull request open |
 | 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Done, pull request open |
-| 6 Experience | `feat/stage-6-experience` | Next |
-| 7 Later features (switched off) | | |
+| 6 Experience | `feat/stage-6-experience` | Done, pull request open |
+| 7 Later features (switched off) | `feat/stage-7-later` | Next |
 
 ## Stage 1
 
@@ -80,3 +80,12 @@ It is public: no secrets, and no details of security problems that are not fixed
 - Contact address for the privacy page: the Vercel setting `NEXT_PUBLIC_CONTACT_EMAIL`. Until then the page offers the report form.
 - Read the privacy page.
 - Run `docs/PHONE_CHECKLIST.md` on real phones.
+
+## Stage 6
+
+- `/learn`: five hands at the real table that explain betting, passing, KOUPPI and SHISTRI. A test plays them with the real rules.
+- Greek and English, with a switch on the home page and in the game settings. A Greek phone starts in Greek.
+  The texts are in `apps/web/lib/greek.ts`, and `docs/GREEK_TEXTS.md` lists them for checking.
+  A unit test fails when a new text has no Greek, and browser tests look for English left on Greek pages.
+- Every window keeps the keyboard focus inside, closes with Escape and gives the focus back. Grey text is lighter.
+  An automatic accessibility check runs on every main page (WCAG 2.1 A and AA).

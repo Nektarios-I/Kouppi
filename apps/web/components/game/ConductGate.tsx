@@ -1,5 +1,6 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { HudButton } from "./HudButton";
@@ -30,12 +31,9 @@ export default function ConductGate({ children }: { children: React.ReactNode })
   return (
     <>
       {children}
-      <div className="modal-overlay z-[200]">
+      <ModalOverlay label="Community Guidelines" onClose={() => {}} className="z-[200]">
         <div
           className="game-modal-panel w-full max-w-lg"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="conduct-title"
         >
           <h2 id="conduct-title" className="font-display text-xl text-gold-light mb-3">
             Community Guidelines
@@ -65,7 +63,7 @@ export default function ConductGate({ children }: { children: React.ReactNode })
             </Link>
           </div>
         </div>
-      </div>
+      </ModalOverlay>
     </>
   );
 }

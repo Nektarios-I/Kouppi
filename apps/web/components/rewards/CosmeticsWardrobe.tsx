@@ -38,11 +38,11 @@ export function CosmeticsWardrobe({
 
   return (
     <LobbyCard title="Wardrobe" icon="◇">
-      <p className="text-xs text-gray-500 font-ui mb-3">
+      <p className="text-xs text-gray-400 font-ui mb-3">
         Equip unlocked cosmetics. Table themes and card backs apply immediately in play.
       </p>
       <div className="mb-4 rounded-md border border-white/10 bg-black/20 px-3 py-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-500 font-ui uppercase tracking-wide">Preview</span>
+        <span className="text-xs text-gray-400 font-ui uppercase tracking-wide">Preview</span>
         {state.equipped.titleId && (
           <span className="text-xs font-ui text-gold-light">{getTitleLabel(state.equipped.titleId)}</span>
         )}
@@ -52,7 +52,7 @@ export function CosmeticsWardrobe({
           </span>
         )}
         {!state.equipped.titleId && !state.equipped.badgeId && (
-          <span className="text-xs text-gray-500 font-ui">No title / badge equipped</span>
+          <span className="text-xs text-gray-400 font-ui">No title / badge equipped</span>
         )}
       </div>
       <div className="space-y-4">
@@ -61,7 +61,7 @@ export function CosmeticsWardrobe({
           const equippedId = equippedMap[slot];
           return (
             <div key={slot}>
-              <div className="text-xs uppercase tracking-wide text-gray-500 font-ui mb-2">
+              <div className="text-xs uppercase tracking-wide text-gray-400 font-ui mb-2">
                 {SLOT_LABELS[slot] ?? slot}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -95,7 +95,7 @@ export function CosmeticsWardrobe({
           );
         })}
         <div>
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-ui mb-2">Emotes</div>
+          <div className="text-xs uppercase tracking-wide text-gray-400 font-ui mb-2">Emotes</div>
           <div className="flex flex-wrap gap-2 text-lg">
             {state.cosmeticsCatalog
               .filter((c) => c.slot === "emote")
@@ -103,7 +103,7 @@ export function CosmeticsWardrobe({
                 <span
                   key={e.id}
                   className={`px-2 py-1 rounded border text-sm font-ui ${
-                    e.owned ? "border-gold/40 bg-gold/10" : "border-white/10 text-gray-600 opacity-50"
+                    e.owned ? "border-gold/40 bg-gold/10" : "border-white/10 text-gray-400 opacity-50"
                   }`}
                   title={e.label}
                 >

@@ -7,6 +7,7 @@ import { useTableEffectsStore } from "@/store/tableEffectsStore";
 import type { TableEffectsLevel, TableSoundPreference } from "@/lib/tableEventFeedback/types";
 import type { AvatarConfig } from "@/lib/avatars";
 import AvatarPicker from "@/components/AvatarPicker";
+import LanguageSwitch from "@/components/LanguageSwitch";
 import ReportButton from "@/components/ReportButton";
 import TableThemeSelector from "./TableThemeSelector";
 import { HudButton } from "./HudButton";
@@ -243,6 +244,7 @@ export default function GameSettingsMenu({
               >
                 <section className="game-settings-section">
                   <h3>Rules & help</h3>
+                  <LanguageSwitch className="mb-2" />
                   <Link
                     href="/how-to-play"
                     target="_blank"

@@ -66,8 +66,8 @@ for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await acceptRules(page);
     await startSingle(page, { bots: 1, myTurn: true });
-    for (const name of ["Pass turn", /^Bet \d+/, /^KOUPPI all-in/, /^SHISTRI/]) await expectReachable(page, name, 44);
-    await page.getByRole("button", { name: /^KOUPPI all-in/ }).click();
+    for (const name of ["Pass turn", /^Bet \d+/, /^KOUPPI \d+, all in/, /^SHISTRI/]) await expectReachable(page, name, 44);
+    await page.getByRole("button", { name: /^KOUPPI \d+, all in/ }).click();
     await expectReachable(page, /^Yes, KOUPPI/, 44);
     await expectReachable(page, "Cancel", 44);
     await page.getByRole("button", { name: "Cancel" }).click();

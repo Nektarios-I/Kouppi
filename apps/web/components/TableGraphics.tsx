@@ -334,8 +334,8 @@ function SinglePlayerTableBody() {
                   mode: "Single Player",
                   details: [
                     `Ante ${state.config.ante}`,
-                    `${Math.max(0, state.players.length - 1)} bots`,
-                    `${state.config.deckCount ?? 1} deck${(state.config.deckCount ?? 1) > 1 ? "s" : ""}`,
+                    `Bots: ${Math.max(0, state.players.length - 1)}`,
+                    `Decks: ${state.config.deckCount ?? 1}`,
                     state.config.shufflePolicy === "CONTINUOUS_SHOE"
                       ? "Continuous shoe"
                       : "Fresh deck each round",

@@ -100,25 +100,25 @@ export default function RewardsPage() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Bankroll</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Bankroll</div>
               <div className="text-lg sm:text-xl font-display font-bold text-gold">
                 {state.currencies.bankroll.toLocaleString()}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Season XP</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Season XP</div>
               <div className="text-lg sm:text-xl font-display font-bold text-white">
                 {state.currencies.seasonXp.toLocaleString()}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Wheel</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Wheel</div>
               <div className="text-lg sm:text-xl font-display font-bold text-gold-light">
                 {state.currencies.wheelTokens}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Rerolls</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Rerolls</div>
               <div className="text-lg sm:text-xl font-display font-bold text-white">
                 {state.currencies.missionRerollTokens}
               </div>
@@ -188,8 +188,8 @@ export default function RewardsPage() {
             </div>
           </div>
 
-          <p className="mt-6 text-center text-xs text-gray-500 font-ui">
-            UTC daily · ISO weekly · Period {state.dailyPeriodKey} · {state.weeklyPeriodKey}
+          <p className="mt-6 text-center text-xs text-gray-400 font-ui">
+            Daily missions change at midnight (UTC), weekly ones on Monday.
           </p>
         </>
       ) : (

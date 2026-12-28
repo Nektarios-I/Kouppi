@@ -66,7 +66,7 @@ export default function FriendsStatsPage() {
           </Link>
           {signedIn && user ? (
             <span className="font-ui text-sm text-gray-300">
-              {user.username}
+              <span translate="no">{user.username}</span>
             </span>
           ) : (
             <HudButton variant="kouppi" size="sm" onClick={() => setShowAuthModal(true)}>
@@ -97,7 +97,7 @@ export default function FriendsStatsPage() {
 
       {signedIn && loading && (
         <LobbyCard title="Loading" icon="⏳">
-          <p className="text-sm text-gray-500 font-ui">Loading your stats…</p>
+          <p className="text-sm text-gray-400 font-ui">Loading your stats…</p>
         </LobbyCard>
       )}
 

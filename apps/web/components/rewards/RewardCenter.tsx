@@ -24,19 +24,19 @@ export function DailyClaimCard({
     <LobbyCard title="Daily Claim" icon="◇">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
         <div>
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-ui">Streak day</div>
+          <div className="text-xs uppercase tracking-wide text-gray-400 font-ui">Streak day</div>
           <div className="font-display text-3xl text-gold-light font-bold">
             {dailyClaim.alreadyClaimedToday
               ? ((dailyClaim.streak - 1) % 7) + 1
               : dailyClaim.nextDayIndex}
-            <span className="text-base text-gray-500 font-ui font-normal"> / 7</span>
+            <span className="text-base text-gray-400 font-ui font-normal"> / 7</span>
           </div>
-          <div className="text-xs text-gray-500 font-ui mt-0.5">
+          <div className="text-xs text-gray-400 font-ui mt-0.5">
             Best lifetime: {dailyClaim.lifetimeBestStreak}
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-ui">
+          <div className="text-xs uppercase tracking-wide text-gray-400 font-ui">
             {dailyClaim.alreadyClaimedToday ? "Claimed · next reward" : "Next reward"}
           </div>
           <div className="font-ui text-sm text-gray-200">{formatRewardGrant(dailyClaim.nextReward)}</div>
@@ -58,7 +58,7 @@ export function DailyClaimCard({
                   ? "border-gold text-gold-light bg-gold/10"
                   : active
                     ? "border-gold/40 text-gold bg-gold/5"
-                    : "border-white/10 text-gray-500 bg-black/20"
+                    : "border-white/10 text-gray-400 bg-black/20"
               }`}
               title={`Day ${day}`}
             >
@@ -85,8 +85,8 @@ export function FirstWinBanner({ firstWin }: { firstWin: RewardPublicState["firs
     <div className="rounded-lg border border-white/10 bg-black/25 px-4 py-3 flex items-center justify-between gap-3">
       <div>
         <div className="font-ui text-sm text-gray-200">First win of the day</div>
-        <div className="text-xs text-gray-500 font-ui">
-          Career win grants +{firstWin.rewardChips} chips · +{firstWin.rewardXp} XP (once per UTC day)
+        <div className="text-xs text-gray-400 font-ui">
+          {`A Career win gives ${firstWin.rewardChips} chips and ${firstWin.rewardXp} XP, once a day`}
         </div>
       </div>
       <div
@@ -135,14 +135,14 @@ export function MissionsPanel({
     >
       <div className="space-y-3">
         {missions.length === 0 ? (
-          <p className="text-sm text-gray-500 font-ui py-4 text-center">No missions assigned</p>
+          <p className="text-sm text-gray-400 font-ui py-4 text-center">No missions assigned</p>
         ) : (
           missions.map((m) => (
             <div key={m.id} className="rounded-md border border-white/10 bg-black/20 p-3">
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="min-w-0">
                   <div className="font-ui text-sm text-gray-100 truncate">{m.title}</div>
-                  <div className="text-xs text-gray-500">{m.description}</div>
+                  <div className="text-xs text-gray-400">{m.description}</div>
                 </div>
                 <div className="text-xs text-gold font-ui shrink-0 text-right max-w-[40%]">
                   {formatRewardGrant(m.reward)}
@@ -212,7 +212,7 @@ export function SeasonTrackPanel({
         </div>
         <ProgressBar value={barVal} max={barMax} />
       </div>
-      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-80 overflow-y-auto pr-1" tabIndex={0} role="group" aria-label="Season Track">
         {season.levels.map((lvl) => (
           <div
             key={lvl.level}
@@ -222,7 +222,7 @@ export function SeasonTrackPanel({
               <div className="font-ui text-sm text-gray-100">
                 L{lvl.level} · {lvl.label}
               </div>
-              <div className="text-xs text-gray-500">
+              <div className="text-xs text-gray-400">
                 {lvl.xpRequired.toLocaleString()} XP · {formatRewardGrant(lvl.reward)}
               </div>
             </div>
@@ -238,7 +238,7 @@ export function SeasonTrackPanel({
             ) : (
               <span
                 className={`text-xs font-ui uppercase tracking-wide ${
-                  lvl.state === "claimed" ? "text-success" : "text-gray-500"
+                  lvl.state === "claimed" ? "text-success" : "text-gray-400"
                 }`}
               >
                 {lvl.state}
@@ -262,12 +262,12 @@ export function WheelPanel({
 }) {
   return (
     <LobbyCard title="Reward Wheel" icon="◎">
-      <p className="text-xs text-gray-500 font-ui mb-3">
+      <p className="text-xs text-gray-400 font-ui mb-3">
         Token-based spins — secondary excitement, not required for the season track.
       </p>
       <div className="flex items-end justify-between gap-3 mb-4">
         <div>
-          <div className="text-xs uppercase tracking-wide text-gray-500 font-ui">Tokens</div>
+          <div className="text-xs uppercase tracking-wide text-gray-400 font-ui">Tokens</div>
           <div className="font-display text-3xl text-gold-light font-bold">{wheel.tokens}</div>
         </div>
         <HudButton variant="kouppi" disabled={wheel.tokens < 1 || isActing} onClick={onSpin}>
@@ -281,7 +281,7 @@ export function WheelPanel({
             className="rounded border border-white/10 bg-black/20 px-2 py-1.5 text-xs font-ui text-gray-400"
           >
             <span className="text-gray-200">{entry.label}</span>
-            <span className="float-right text-gray-500">{(entry.weight / 10).toFixed(1)}%</span>
+            <span className="float-right text-gray-400">{(entry.weight / 10).toFixed(1)}%</span>
           </div>
         ))}
       </div>
@@ -292,7 +292,7 @@ export function WheelPanel({
 export function AchievementsPanel({ achievements }: { achievements: RewardPublicState["achievements"] }) {
   return (
     <LobbyCard title="Achievements" icon="✦">
-      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+      <div className="space-y-2 max-h-80 overflow-y-auto pr-1" tabIndex={0} role="group" aria-label="Achievements">
         {achievements.map((a) => (
           <div key={a.id} className="rounded-md border border-white/10 bg-black/20 p-3">
             <div className="flex justify-between gap-2 mb-1">
@@ -301,11 +301,11 @@ export function AchievementsPanel({ achievements }: { achievements: RewardPublic
                 {a.progress}/{a.target}
               </div>
             </div>
-            <div className="text-xs text-gray-500 mb-2">{a.description}</div>
+            <div className="text-xs text-gray-400 mb-2">{a.description}</div>
             <ProgressBar value={a.progress} max={a.target} />
             <div className="mt-2 flex justify-between text-xs font-ui gap-2">
               <span className="text-gold/80 truncate">{formatRewardGrant(a.reward)}</span>
-              <span className={a.claimed ? "text-success" : a.completed ? "text-gold-light" : "text-gray-500"}>
+              <span className={a.claimed ? "text-success" : a.completed ? "text-gold-light" : "text-gray-400"}>
                 {a.claimed ? "Complete" : a.completed ? "Ready" : "In progress"}
               </span>
             </div>

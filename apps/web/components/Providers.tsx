@@ -3,6 +3,7 @@
 import { ToastProvider } from "@/components/game/Toast";
 import ServerStatusBanner from "@/components/ServerStatusBanner";
 import CrashReporter from "@/components/CrashReporter";
+import Translator from "@/components/Translator";
 import ViewportHeight from "@/components/ViewportHeight";
 import ConductGate from "@/components/game/ConductGate";
 import PwaInstallPrompt from "@/components/game/PwaInstallPrompt";
@@ -13,6 +14,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ToastProvider>
       <CrashReporter />
+      <Translator />
       <ViewportHeight />
       <ServerStatusBanner />
       <ConductGate>

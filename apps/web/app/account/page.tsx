@@ -92,7 +92,7 @@ export default function AccountPage() {
           </LobbyCard>
         ) : (
           <>
-            <LobbyCard title={user.username}>
+            <LobbyCard title={<span translate="no">{user.username}</span>}>
               <div className="flex flex-wrap gap-3">
                 <Link href="/career" className="no-underline">
                   <HudButton variant="ghost">Career</HudButton>
@@ -113,7 +113,7 @@ export default function AccountPage() {
                   <p>With a recovery code you can choose a new password if you forget it. KOUPPI has no email to help you otherwise.</p>
                   {codesLeft !== null && (
                     <p className={codesLeft === 0 ? "text-warning" : undefined}>
-                      {codesLeft === 0 ? "You have no codes yet." : `You have ${codesLeft} unused ${codesLeft === 1 ? "code" : "codes"}.`}
+                      {codesLeft === 0 ? "You have no codes yet." : `Unused codes: ${codesLeft}`}
                     </p>
                   )}
                   {step === "codes" ? (

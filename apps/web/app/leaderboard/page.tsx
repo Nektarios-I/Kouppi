@@ -121,7 +121,7 @@ export default function LeaderboardPage() {
           <LobbyEmpty title="No players found in this arena" />
         ) : (
           <>
-            <div className="hidden sm:grid grid-cols-12 gap-2 px-1 pb-2 text-xs text-gray-500 font-ui uppercase tracking-wide border-b border-white/5 mb-2">
+            <div className="hidden sm:grid grid-cols-12 gap-2 px-1 pb-2 text-xs text-gray-400 font-ui uppercase tracking-wide border-b border-white/5 mb-2">
               <div className="col-span-1 text-center">#</div>
               <div className="col-span-5">Player</div>
               <div className="col-span-2 text-center">Trophies</div>
@@ -158,10 +158,10 @@ export default function LeaderboardPage() {
                       <Avatar avatar={{ id: player.avatarId }} size="md" />
                       <div className="min-w-0">
                         <div className="font-ui font-medium truncate flex items-center gap-2">
-                          {player.username}
+                          <span translate="no">{player.username}</span>
                           {isCurrentUser && <span className="hud-badge text-[10px] py-0">You</span>}
                         </div>
-                        <div className="text-xs text-gray-500 sm:hidden">
+                        <div className="text-xs text-gray-400 sm:hidden">
                           {player.trophies} 🏆 · {player.rating} Elo · {player.winRate}%
                         </div>
                       </div>

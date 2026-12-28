@@ -285,7 +285,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
           <div className="text-4xl mb-3">⚔️</div>
           <div className="font-display text-xl font-bold text-success mb-2">Match found</div>
           <div className="text-sm text-gray-400">
-            {matchFound.opponent.username} · Rating {matchFound.opponent.rating}
+            <span translate="no">{matchFound.opponent.username}</span> · Rating {matchFound.opponent.rating}
           </div>
           <div className="hud-status-banner text-center !py-2 mt-4 font-ui text-sm">
             Preparing game room...
@@ -354,7 +354,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
         </p>
 
         <div className="mb-4 rounded-xl border border-white/10 bg-black/20 p-3">
-          <p className="text-xs text-gray-500 font-ui uppercase tracking-wide mb-2">Your avatar</p>
+          <p className="text-xs text-gray-400 font-ui uppercase tracking-wide mb-2">Your avatar</p>
           <AvatarPicker
             variant="inline"
             currentAvatar={{
@@ -383,7 +383,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
                 />
                 <div className="min-w-0">
                   <div className="font-ui font-medium truncate">
-                    {player.username}
+                    <span translate="no">{player.username}</span>
                     {player.userId === user?.id && (
                       <span className="text-gold text-xs ml-1">(you)</span>
                     )}
@@ -397,7 +397,7 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
                         : ""}
                     </div>
                   )}
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-gray-400">
                     Rating {player.rating}
                     {" · "}
                     {player.connected === false ? "Reconnecting…" : player.ready ? "Ready" : "Not ready"}
@@ -410,10 +410,10 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
           {Array.from({ length: Math.max(0, currentRoom.maxPlayers - currentRoom.playerCount) }).map((_, i) => (
             <div key={`empty-${i}`} className="lobby-player-row border-dashed opacity-60">
               <div className="flex items-center gap-3">
-                <div className="avatar-display w-10 h-10 text-lg bg-black/40 text-gray-600 border-2 border-white/10">
+                <div className="avatar-display w-10 h-10 text-lg bg-black/40 text-gray-400 border-2 border-white/10">
                   ?
                 </div>
-                <span className="text-gray-500 text-sm font-ui">Waiting for opponent…</span>
+                <span className="text-gray-400 text-sm font-ui">Waiting for opponent…</span>
               </div>
             </div>
           ))}
@@ -467,11 +467,11 @@ export default function CareerLobby({ expectedRoomId }: { expectedRoomId?: strin
       <LobbyCard title="Your Stats" icon="◎">
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="career-stat-tile">
-            <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Rating</div>
+            <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Rating</div>
             <div className="text-xl font-display font-bold text-gold-light">{playerRating}</div>
           </div>
           <div className="career-stat-tile">
-            <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Bankroll</div>
+            <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Bankroll</div>
             <div className="text-xl font-display font-bold text-gold">
               {playerBankroll.toLocaleString()}
             </div>
@@ -641,9 +641,9 @@ function LiveTablesBrowser({
                     {room.anteLabel ?? `Ante ${room.ante}`}
                   </div>
                   <div className="text-sm text-gray-400">
-                    {room.playerCount}/{room.maxPlayers} seated
+                    {`${room.playerCount}/${room.maxPlayers} seated`}
                     {typeof room.buyIn === "number" ? ` · Buy-in ${room.buyIn.toLocaleString()}` : ""}
-                    {typeof room.seatsOpen === "number" ? ` · ${room.seatsOpen} open` : ""}
+                    {typeof room.seatsOpen === "number" ? ` · ${room.seatsOpen} free` : ""}
                   </div>
                 </div>
                 <HudButton
