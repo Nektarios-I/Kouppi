@@ -1,12 +1,12 @@
 const dev = process.env.NODE_ENV !== "production";
 
-/** The game server, over both http(s) and ws(s). In development it is on another local port. */
+/** The game server, over both http(s) and ws(s). Without an address it is on this computer: see lib/serverUrl.ts. */
 function gameServer() {
   try {
     const { origin } = new URL(process.env.NEXT_PUBLIC_SERVER_URL);
     return `${origin} ${origin.replace(/^http/, "ws")}`;
   } catch {
-    return "http://localhost:4000 ws://localhost:4000";
+    return ["localhost:4000", "127.0.0.1:4000"].map((host) => `http://${host} ws://${host}`).join(" ");
   }
 }
 
@@ -17,7 +17,7 @@ const policy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${gameServer()}${dev ? " ws: http://localhost:4000" : ""}`,
+  `connect-src 'self' ${gameServer()}${dev ? " http: ws:" : ""}`, // while developing: also a phone on the home network
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
