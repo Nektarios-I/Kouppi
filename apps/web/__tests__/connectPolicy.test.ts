@@ -9,6 +9,7 @@ afterEach(() => {
 async function allowed(env: Record<string, string>): Promise<string[]> {
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
   vi.resetModules();
+  // @ts-expect-error settings file without types
   const { default: config } = await import("../next.config.mjs");
   const [{ headers }] = await config.headers!();
   const policy = headers.find((h: { key: string }) => h.key === "Content-Security-Policy")!.value;
