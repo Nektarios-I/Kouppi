@@ -59,9 +59,6 @@ export default function HomePage() {
               Terms
             </Link>
             <ReportButton className="text-gold/70 hover:text-gold-light underline">Report a problem</ReportButton>
-            <Link href="/3d-preview" className="text-gold/70 hover:text-gold-light underline">
-              3D preview
-            </Link>
           </span>
         </footer>
       </div>

@@ -18,8 +18,8 @@ It is public: no secrets, and no details of security problems that are not fixed
 | 2 Phone experience | `feat/stage-2-phone` | Done, pull request open |
 | 3 Game and ranking | `fix/stage-3-ranking` | Done, pull request open |
 | 4 Accounts, safety, privacy | `feat/stage-4-accounts` | Done, pull request open |
-| 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Next |
-| 6 Experience | | |
+| 5 Upgrade, cleanup, reliability | `chore/stage-5-reliability` | Done, pull request open |
+| 6 Experience | `feat/stage-6-experience` | Next |
 | 7 Later features (switched off) | | |
 
 ## Stage 1
@@ -63,7 +63,18 @@ It is public: no secrets, and no details of security problems that are not fixed
 - The leaderboard page was always empty; it works now.
 - New tables `recovery_codes` and `reports`, new columns `users.username_key` and `users.blocked_at`. Nothing is removed or renamed.
 
+## Stage 5
+
+- Next.js 15.5.31 and React 19.1.10. `pnpm audit` finds no known problems.
+- `serverFactory.ts` went from 2,301 to 330 lines. The code moved word for word into `apps/server/src/sockets`.
+- Errors in the website and the server are saved for the owner. A daily check makes GitHub send an email while something is unread.
+- GitHub runs the browser tests on every pull request: computer, Android, iPhone and server restart. New: a casual game until the deck runs out.
+- Load test in `apps/server/load-test`; results in `docs/HOSTING.md`. About 30 tables work well, 60 still do, 120 are too slow.
+- Removed: `nixpacks.toml`, the 3D preview, the Node files in the repository. `scripts/use-node20.ps1` downloads Node when needed.
+
 ## Needs the owner
+
+- Render: Build Filters, so that only server changes restart the server (`docs/HOSTING.md`).
 
 - Render: the setting `OWNER_USERNAME`, with the owner's username.
 - Contact address for the privacy page: the Vercel setting `NEXT_PUBLIC_CONTACT_EMAIL`. Until then the page offers the report form.

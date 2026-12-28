@@ -1,22 +1,30 @@
-# Use the repo's Node 20 toolchain for local KOUPPI work.
-# Your system may have Node 25+, which breaks better-sqlite3 native bindings.
+# Use Node 20 for this PowerShell window. Newer versions break the database package.
 #
-# Usage (from repo root, in PowerShell):
+# Usage (from the root of the repository):
 #   . .\scripts\use-node20.ps1
-#   pnpm --filter @kouppi/server dev
-#   pnpm --filter @kouppi/web dev
+#   pnpm install
+#   pnpm dev
+#
+# The first time, it downloads Node from nodejs.org into .tools and checks the file.
 
 $ErrorActionPreference = "Stop"
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$tools = Join-Path $repoRoot ".tools\node-v20.19.0-win-x64"
+$name = "node-v20.20.2-win-x64"
+$sha256 = "dc3700fdd57a63eedb8fd7e3c7baaa32e6a740a1b904167ff4204bc68ed8bf77"
+$folder = Join-Path (Split-Path -Parent $PSScriptRoot) ".tools"
+$node = Join-Path $folder $name
 
-if (-not (Test-Path (Join-Path $tools "node.exe"))) {
-  Write-Error "Bundled Node 20 not found at $tools. Install Node.js 20 LTS from https://nodejs.org/ instead."
+if (-not (Test-Path (Join-Path $node "node.exe"))) {
+  New-Item -ItemType Directory -Force $folder | Out-Null
+  $zip = Join-Path $folder "$name.zip"
+  Invoke-WebRequest "https://nodejs.org/dist/v20.20.2/$name.zip" -OutFile $zip -UseBasicParsing
+  if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha256) {
+    Remove-Item $zip
+    throw "The downloaded file is not the official Node 20. Nothing was installed."
+  }
+  Expand-Archive $zip -DestinationPath $folder -Force
+  Remove-Item $zip
 }
 
-$npmGlobal = Join-Path $env:APPDATA "npm"
-$env:Path = "$tools;$npmGlobal;" + $env:Path
-
-Write-Host "KOUPPI toolchain active:"
-Write-Host "  node  $(node -v)  (ABI $(node -p process.versions.modules))"
-Write-Host "  pnpm  $(pnpm -v)"
+$env:Path = "$node;$env:Path"
+if (-not (Test-Path (Join-Path $node "pnpm.cmd"))) { npm install -g pnpm@10.12.4 --prefix $node | Out-Null }
+Write-Host "node $(node -v), pnpm $(pnpm -v)"

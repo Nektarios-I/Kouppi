@@ -6,7 +6,7 @@ import Database from "better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   closeDatabase, countRecoveryCodes, createMatch, createRecoveryCodes, createSession, createUser, deleteUser, getDatabase,
-  getPublicProfileById, getRawDb, getUserById, isNameTaken, listReports, nameKey, removeOldReports, resetPasswordWithCode, saveReport,
+  countOpenReports, getPublicProfileById, getRawDb, getUserById, isNameTaken, listReports, nameKey, removeOldReports, resetPasswordWithCode, saveCrash, saveReport,
   setBlocked, setReportDone, validateCredentials, validateSession,
 } from "../index.js";
 import { runMigrations } from "../migrations.js";
@@ -141,5 +141,26 @@ describe("blocking and reports", () => {
     expect(listReports()[1]!.done).toBe(true);
     removeOldReports(now);
     expect(listReports().map((r) => r.id)).toEqual([second, first]);
+  });
+});
+
+describe("crashes", () => {
+  it("the same crash is saved once until the owner has closed it", () => {
+    getRawDb().exec("DELETE FROM reports");
+    const first = saveCrash("Website", "TypeError: x is undefined");
+    expect(first).toBeTruthy();
+    expect(saveCrash("Website", "TypeError: x is undefined")).toBeNull();
+    expect(saveCrash("Website", "TypeError: y is undefined")).toBeTruthy();
+    expect(countOpenReports()).toEqual({ player: 0, problem: 0, crash: 2 });
+    setReportDone(first!, true);
+    expect(countOpenReports().crash).toBe(1);
+    expect(saveCrash("Website", "TypeError: x is undefined")).toBeTruthy();
+  });
+
+  it("never fills the storage", () => {
+    getRawDb().exec("DELETE FROM reports");
+    for (let i = 0; i < 60; i++) saveCrash("Website", `Error ${i} ${"x".repeat(5000)}`);
+    expect(countOpenReports().crash).toBe(50);
+    expect(listReports()[0]!.details!.length).toBeLessThanOrEqual(2000);
   });
 });

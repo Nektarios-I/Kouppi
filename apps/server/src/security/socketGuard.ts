@@ -1,4 +1,5 @@
 import type { Socket } from "socket.io";
+import { rememberCrash } from "./crash.js";
 import { logServerEvent } from "./log.js";
 import { SOCKET_PAYLOADS } from "./socketPayloads.js";
 import { rememberAccount } from "./userSockets.js";
@@ -11,8 +12,10 @@ function errorMessage(error: unknown): string {
 
 /** Run timer and disconnect code so that an error is logged instead of ending the process. */
 export function runSafely(label: string, fn: () => unknown): void {
-  const report = (error: unknown) =>
+  const report = (error: unknown) => {
     logServerEvent("handler_error", { label, errorMessage: errorMessage(error) });
+    rememberCrash(label, error);
+  };
   try {
     const result = fn();
     if (result instanceof Promise) result.catch(report);

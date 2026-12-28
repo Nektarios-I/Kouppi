@@ -3,7 +3,11 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,3 +36,51 @@ jobs:
         env:
           TEST_LIBSQL_URL: http://127.0.0.1:8080
       - run: pnpm -w build
+
+  browser:
+    # Real browsers against the built site and a local game server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: desktop, browser: chromium }
+          - { project: android, browser: chromium }
+          - { project: iphone, browser: webkit }
+          - { project: restart, browser: chromium }
+    env:
+      PLAYWRIGHT_PROD: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo build
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+        working-directory: apps/web
+      - name: Start the game server
+        run: |
+          node e2e/game-server.mjs > game-server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:4000/health/ready && exit 0; sleep 1; done
+          cat game-server.log; exit 1
+        working-directory: apps/web
+      - run: pnpm exec playwright test --project=${{ matrix.project }} --no-deps
+        working-directory: apps/web
+      - if: failure()
+        run: tail -100 game-server.log
+        working-directory: apps/web
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-${{ matrix.project }}
+          path: apps/web/test-results
+          retention-days: 7
+          if-no-files-found: ignore

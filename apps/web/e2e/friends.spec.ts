@@ -112,3 +112,31 @@ test("a phone that was locked gets its seat back", async ({ browser }) => {
   await expect(guest.locator("[data-seat-anchor]")).toHaveCount(2);
   await expect(host.getByText(/Away/)).toHaveCount(0, { timeout: 8_000 });
 });
+
+test("a casual game goes on when the deck runs out", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "the same game rules on every device");
+  test.setTimeout(150_000);
+  const host = await phone(browser);
+  const code = await createRoom(host);
+  const guest = await phone(browser, "Bob");
+  await guest.goto(`/join?code=${code}`);
+  await guest.waitForURL(/\/room\//);
+  await startGame(host, guest);
+
+  // Everybody passes: the pot stays, and the 52 cards last for about 26 turns.
+  const pass = (p: Page) => p.getByRole("button", { name: "Pass turn" });
+  const reshuffled = host.getByText("Deck reshuffled").first();
+  const passOnce = async () => {
+    await expect.poll(async () => (await pass(host).isVisible()) || (await pass(guest).isVisible()), { timeout: 15_000 }).toBe(true);
+    await pass((await pass(host).isVisible()) ? host : guest).click();
+  };
+  let turns = 0;
+  while (turns < 35 && !(await reshuffled.isVisible())) {
+    await passOnce();
+    turns++;
+  }
+  await expect(reshuffled).toBeVisible();
+  expect(turns).toBeGreaterThan(15);
+  await passOnce();
+  await passOnce();
+});

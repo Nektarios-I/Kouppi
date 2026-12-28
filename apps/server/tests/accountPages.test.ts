@@ -9,6 +9,7 @@ import { newAccount, startCareerMatch, type Account } from "./helpers/career";
 import { ask, connect, startTestServer, waitFor, type TestServer } from "./helpers/table";
 import { resetRateLimits } from "../src/security/rateLimit";
 import { resetAttemptLimits } from "../src/security/attemptLimit";
+import { runSafely } from "../src/security/socketGuard";
 import { getRoom } from "../src/rooms";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kouppi-pages-"));
@@ -203,6 +204,29 @@ describe("reports", () => {
     const [report] = listReports();
     expect(report).toMatchObject({ kind: "problem", reporterName: account.username, device: { screen: "390x844", browser: "Safari", page: "/room/abc" } });
     expect(JSON.stringify(report)).not.toMatch(/secret|hunter2|eyJ|"password"|"token"/);
+  });
+
+  it("a crash in a browser is saved once, without secrets", async () => {
+    const device = { browser: "Safari", page: "/room/abc?password=secret" };
+    const send = () => api("POST", "reports/crash", { message: `TypeError: boom ${account.token}`, device });
+    expect((await send()).status).toBe(201);
+    expect((await send()).status).toBe(201);
+    expect(listReports()).toMatchObject([{ kind: "crash", reason: "Website", reporterName: null, device: { browser: "Safari", page: "/room/abc" } }]);
+    expect(JSON.stringify(listReports())).not.toMatch(/eyJ|secret/);
+  });
+
+  it("an error in the server is saved for the owner, and never causes another one", async () => {
+    runSafely("turn_timeout", () => { throw new Error("cards are gone"); });
+    runSafely("turn_timeout", async () => { throw new Error("cards are gone"); });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(listReports()).toMatchObject([{ kind: "crash", reason: "Server: turn_timeout" }]);
+    expect(listReports()[0]!.details).toContain("cards are gone");
+    getRawDb().exec("ALTER TABLE reports RENAME TO reports_away");
+    try {
+      expect(() => runSafely("other", () => { throw new Error("no table"); })).not.toThrow();
+    } finally {
+      getRawDb().exec("ALTER TABLE reports_away RENAME TO reports");
+    }
   });
 
   it("guests may report too, but nobody can flood the storage", async () => {

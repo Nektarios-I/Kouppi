@@ -144,5 +144,5 @@ export {
 } from "./rating.js";
 export { nameKey } from "./names.js";
 export { createRecoveryCodes, countRecoveryCodes, resetPasswordWithCode } from "./recovery.js";
-export { saveReport, listReports, setReportDone, removeOldReports, type NewReport, type Report } from "./reports.js";
+export { saveReport, saveCrash, countOpenReports, listReports, setReportDone, removeOldReports, type NewReport, type Report } from "./reports.js";
 export { backupCloud, checkBackup, restoreBackup } from "./backup.js";

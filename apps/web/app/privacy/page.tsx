@@ -56,7 +56,8 @@ export default function PrivacyPage() {
         <Part title="Reports">
           <p>
             When you send a report, we keep what you wrote, your username if you are signed in, and for problems also your
-            browser, screen size and the page you were on. Reports are deleted after 90 days.
+            browser, screen size and the page you were on. If a page
+            breaks, the error itself and the same device details are sent without your name. Reports are deleted after 90 days.
           </p>
         </Part>
 
