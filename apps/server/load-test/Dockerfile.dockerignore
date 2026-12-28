@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/test-results
+**/*.db*
+**/.env*
+.git
+.tools
+apps/web
+photo
+assets-source
+docs

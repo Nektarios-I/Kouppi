@@ -6,17 +6,14 @@ export default function ConnectionStatusBanner() {
   const { connectionStatus, connected } = useRemoteGameStore();
 
   if (connectionStatus === "connected" && connected) return null;
+  // Not connected yet, or left on purpose: a lost connection is always "reconnecting".
+  if (connectionStatus === "disconnected") return null;
 
-  const message =
-    connectionStatus === "reconnecting"
-      ? "Reconnecting to server…"
-      : connectionStatus === "connecting"
-        ? "Connecting…"
-        : "Disconnected — check your network";
+  const message = connectionStatus === "connecting" ? "Connecting…" : "Reconnecting — check your network";
 
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-[100] bg-warning-muted border-b border-warning/40 text-warning text-center py-2 px-4 font-ui text-sm animate-pulse"
+      className="connection-pill font-ui"
       role="status"
       aria-live="polite"
     >

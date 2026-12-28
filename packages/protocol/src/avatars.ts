@@ -2,11 +2,11 @@
  * Shared avatar catalog.
  *
  * To add a new player figure later:
- * 1. Drop a transparent PNG at apps/web/public/assets/avatars/<id>.png
+ * 1. Drop a transparent WebP at apps/web/public/assets/avatars/<id>.webp
  * 2. Append { id: "<id>" } here
  * 3. Rebuild @kouppi/protocol
  *
- * Image URLs are convention-based: /assets/avatars/<id>.png
+ * Image URLs are convention-based: /assets/avatars/<id>.webp
  */
 
 export const AVATAR_CATALOG = [
@@ -91,6 +91,6 @@ export function resolveAvatarId(raw: unknown): AvatarId {
 }
 
 export function getAvatarSrc(id: string): string {
-  if (isAvatarId(id)) return `/assets/avatars/${id}.png`;
+  if (isAvatarId(id)) return `/assets/avatars/${id}.webp`;
   return AVATAR_FALLBACK_SRC;
 }

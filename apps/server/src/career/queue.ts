@@ -9,6 +9,7 @@
 
 import { getMatchmakingRange, isMatchmakingCompatible } from "@kouppi/database";
 import { v4 as uuidv4 } from "uuid";
+import { getAnteOptionById } from "./tiers.js";
 
 /**
  * Queue entry for a player waiting for a match
@@ -19,7 +20,12 @@ export interface QueueEntry {
   rating: number;
   trophies: number;
   socketId: string;
+  /** The exact table the player chose; ignored when anteIds is set */
   anteId: string;
+  /** Every stake the player accepts ("Play" searches all that fit) */
+  anteIds?: string[];
+  /** Whom they played last, to avoid an immediate rematch */
+  lastOpponentId?: string;
   queuedAt: number;
 }
 
@@ -30,10 +36,36 @@ export interface MatchFound {
   roomId: string;
   player1: QueueEntry;
   player2: QueueEntry;
+  /** The stake both accept */
+  anteId: string;
 }
 
 // In-memory queue
 const queue = new Map<string, QueueEntry>();
+
+/** How long the first of the two waited, for the last matches, in seconds */
+let recentWaits: number[] = [];
+
+/** The usual waiting time (median), or null when nobody has been matched yet. */
+export function getUsualWait(): number | null {
+  if (recentWaits.length === 0) return null;
+  const sorted = [...recentWaits].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)]!;
+}
+
+/** With nobody else around, a rematch is better than no match. */
+export const REMATCH_AFTER_SECONDS = 20;
+
+/**
+ * The stake for two players: the highest one both accept. Each budget is a list from the
+ * cheapest table up, so this is the lower of their two limits.
+ */
+function sharedStake(a: QueueEntry, b: QueueEntry): string | null {
+  const accepts = (p: QueueEntry) => p.anteIds ?? [p.anteId];
+  const buyIn = (id: string) => getAnteOptionById(id)?.ante.buyIn ?? 0;
+  const shared = accepts(a).filter((id) => accepts(b).includes(id));
+  return shared.sort((x, y) => buyIn(y) - buyIn(x))[0] ?? null;
+}
 
 // Injectable clock for deterministic tests
 let queueNow: () => number = () => Date.now();
@@ -81,6 +113,7 @@ export function joinQueue(entry: QueueEntry): { success: boolean; position: numb
     // Update socket ID and ante if reconnecting / refreshing
     existing.socketId = entry.socketId;
     existing.anteId = entry.anteId;
+    existing.anteIds = entry.anteIds;
     // Re-attempt match after reconnect / ante refresh
     tryFindMatch(entry.playerId);
     return { success: true, position: getQueuePosition(entry.playerId) };
@@ -158,15 +191,19 @@ export function tryFindMatch(playerId: string): MatchFound | null {
   
   // Find best match
   let bestMatch: QueueEntry | null = null;
+  let bestStake = "";
   let bestScore = Infinity;
   
   for (const [otherId, other] of queue) {
     if (otherId === playerId) continue;
-    // Quick Match is stake-specific: only pair players who queued for the same ante
-    if (other.anteId !== player.anteId) continue;
+    const stake = sharedStake(player, other);
+    if (!stake) continue;
 
     const otherWaitTime = getWaitTime(otherId);
     
+    const rematch = player.lastOpponentId === otherId || other.lastOpponentId === playerId;
+    if (rematch && Math.min(playerWaitTime, otherWaitTime) < REMATCH_AFTER_SECONDS) continue;
+
     // Check if compatible based on wait time and rating
     if (isMatchmakingCompatible(player.rating, other.rating, playerWaitTime, otherWaitTime)) {
       // Score based on rating difference (lower is better)
@@ -174,6 +211,7 @@ export function tryFindMatch(playerId: string): MatchFound | null {
       if (score < bestScore) {
         bestScore = score;
         bestMatch = other;
+        bestStake = stake;
       }
     }
   }
@@ -184,7 +222,9 @@ export function tryFindMatch(playerId: string): MatchFound | null {
       roomId: `career_${uuidv4().slice(0, 8)}`,
       player1: player,
       player2: bestMatch,
+      anteId: bestStake,
     };
+    recentWaits = [...recentWaits, Math.max(playerWaitTime, getWaitTime(bestMatch.playerId))].slice(-20);
     
     // Remove both players from queue
     queue.delete(playerId);
@@ -257,10 +297,18 @@ export function getQueueStatus(playerId: string): {
   };
 }
 
+/** Everyone searching now, with their waiting time in seconds, longest first. */
+export function searchingPlayers(): (QueueEntry & { waited: number })[] {
+  return [...queue.values()]
+    .map((entry) => ({ ...entry, waited: getWaitTime(entry.playerId) }))
+    .sort((a, b) => b.waited - a.waited);
+}
+
 /**
  * Clear the queue (for testing/reset)
  */
 export function clearQueue(): void {
   queue.clear();
+  recentWaits = [];
   resetQueueClock();
 }

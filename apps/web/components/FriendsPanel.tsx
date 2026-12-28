@@ -1,8 +1,9 @@
 "use client";
 
+import { translate } from "@/lib/i18n";
 import React, { useEffect, useState } from "react";
 import { useFriendsStore, presenceLabel } from "@/store/friendsStore";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
 import { useToast } from "@/components/game/Toast";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,7 @@ export default function FriendsPanel() {
   const router = useRouter();
   const { showToast } = useToast();
   const { isLoggedIn } = useAuthStore();
+  const signedIn = useSignedIn();
   const { roomId, roomCode, connected: gameConnected } = useRemoteGameStore();
   const {
     connected,
@@ -66,7 +68,7 @@ export default function FriendsPanel() {
     return () => clearTimeout(timer);
   }, [searchQuery, tab, searchUsers]);
 
-  if (!isLoggedIn()) return null;
+  if (!signedIn) return null;
 
   const activeRoomCode = roomCode || undefined;
   const activeRoomId = roomId || undefined;
@@ -76,7 +78,7 @@ export default function FriendsPanel() {
       {pendingInvite && (
         <LobbyCard title="Game Invite" icon="🎮">
           <p className="text-sm text-gray-400 font-ui mb-3">
-            <strong className="text-gold-light">{pendingInvite.fromUsername}</strong> invited you to join room{" "}
+            <strong translate="no" className="text-gold-light">{pendingInvite.fromUsername}</strong> invited you to join room{" "}
             <strong className="text-gold-light">{pendingInvite.roomCode}</strong>
           </p>
           <div className="flex gap-2">
@@ -114,7 +116,7 @@ export default function FriendsPanel() {
             </HudButton>
           ))}
           {!connected && (
-            <span className="text-xs text-gray-500 font-ui self-center">Connecting…</span>
+            <span className="text-xs text-gray-400 font-ui self-center">Connecting…</span>
           )}
         </div>
 
@@ -130,7 +132,7 @@ export default function FriendsPanel() {
         {tab === "friends" && (
           <div className="space-y-2">
             {friends.length === 0 ? (
-              <p className="text-sm text-gray-500 font-ui">No friends yet — add someone by username.</p>
+              <p className="text-sm text-gray-400 font-ui">No friends yet — add someone by username.</p>
             ) : (
               friends.map((friend) => {
                 const p = presence[friend.id];
@@ -143,8 +145,8 @@ export default function FriendsPanel() {
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar avatar={{ id: friend.avatarId }} size="sm" />
                       <div className="min-w-0">
-                        <p className="font-ui text-sm text-white truncate">{friend.username}</p>
-                        <p className="text-xs text-gray-500 flex items-center gap-1">
+                        <p translate="no" className="font-ui text-sm text-white truncate">{friend.username}</p>
+                        <p className="text-xs text-gray-400 flex items-center gap-1">
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
                               online ? "bg-success" : "bg-gray-600"
@@ -172,7 +174,7 @@ export default function FriendsPanel() {
                         variant="ghost"
                         size="sm"
                         onClick={async () => {
-                          if (!confirm(`Remove ${friend.username} from friends?`)) return;
+                          if (!confirm(translate(`Remove ${friend.username} from friends?`))) return;
                           await removeFriend(friend.id);
                         }}
                       >
@@ -202,7 +204,7 @@ export default function FriendsPanel() {
               >
                 <div className="flex items-center gap-3">
                   <Avatar avatar={{ id: user.avatarId }} size="sm" />
-                  <span className="font-ui text-sm">{user.username}</span>
+                  <span translate="no" className="font-ui text-sm">{user.username}</span>
                 </div>
                 <HudButton
                   variant="success"
@@ -225,13 +227,13 @@ export default function FriendsPanel() {
           <div className="space-y-4">
             {incomingRequests.length > 0 && (
               <div>
-                <p className="text-xs text-gray-500 font-ui uppercase tracking-wide mb-2">Incoming</p>
+                <p className="text-xs text-gray-400 font-ui uppercase tracking-wide mb-2">Incoming</p>
                 {incomingRequests.map((req) => (
                   <div
                     key={req.id}
                     className="flex items-center justify-between gap-3 p-3 rounded-lg bg-black/30 border border-white/10 mb-2"
                   >
-                    <span className="font-ui text-sm">{req.fromUsername}</span>
+                    <span translate="no" className="font-ui text-sm">{req.fromUsername}</span>
                     <div className="flex gap-2">
                       <HudButton
                         variant="success"
@@ -253,13 +255,13 @@ export default function FriendsPanel() {
             )}
             {outgoingRequests.length > 0 && (
               <div>
-                <p className="text-xs text-gray-500 font-ui uppercase tracking-wide mb-2">Outgoing</p>
+                <p className="text-xs text-gray-400 font-ui uppercase tracking-wide mb-2">Outgoing</p>
                 {outgoingRequests.map((req) => (
                   <div
                     key={req.id}
                     className="flex items-center justify-between gap-3 p-3 rounded-lg bg-black/30 border border-white/10 mb-2"
                   >
-                    <span className="font-ui text-sm">{req.toUsername}</span>
+                    <span translate="no" className="font-ui text-sm">{req.toUsername}</span>
                     <HudButton variant="ghost" size="sm" onClick={() => cancelRequest(req.id)}>
                       Cancel
                     </HudButton>
@@ -268,7 +270,7 @@ export default function FriendsPanel() {
               </div>
             )}
             {incomingRequests.length === 0 && outgoingRequests.length === 0 && (
-              <p className="text-sm text-gray-500 font-ui">No pending requests.</p>
+              <p className="text-sm text-gray-400 font-ui">No pending requests.</p>
             )}
           </div>
         )}

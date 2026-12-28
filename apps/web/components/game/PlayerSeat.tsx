@@ -75,7 +75,7 @@ export default function PlayerSeat({
     turnRemainingSec != null &&
     turnRemainingSec >= 0;
 
-  const nameMax = isOpponentMobile ? 7 : breakpoint === "desktop" ? 12 : 10;
+  const nameMax = breakpoint === "desktop" ? 12 : 10;
   const displayName = truncateSeatName(player.name, nameMax);
   const bankrollText = formatSeatAmount(player.bankroll);
 
@@ -94,50 +94,41 @@ export default function PlayerSeat({
         role="group"
         aria-label={ariaLabel}
       >
-        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-[30] pointer-events-none min-h-[1.5rem]">
+        <div className="player-seat__emote">
           <PlayerEmote playerId={player.id} />
         </div>
 
         <div
-          className={`player-seat__avatar-wrap ${
-            player.isCurrentTurn ? "player-seat__avatar-wrap--turn" : ""
-          } ${player.isMe ? "player-seat__avatar-wrap--me" : ""}`}
+          className={`player-seat__compact ${player.isCurrentTurn ? "player-seat__compact--turn" : ""}`}
         >
-          <PlayerAvatar
-            name={player.name}
-            isBot={player.isBot}
-            isMe={player.isMe}
-            avatar={player.avatar}
-            playerId={player.id}
-            size="xs"
-            frameId={player.frameId}
-            seatRingId={player.seatRingId}
-          />
-          {player.isCurrentTurn && (
-            <span className="player-seat__turn-pip" aria-hidden="true" />
-          )}
-        </div>
-
-        <div className="player-seat__mobile-meta mt-0.5 flex flex-col items-center gap-0.5 max-w-[48px]">
-          <span
-            className="text-[9px] font-ui font-medium text-white/90 truncate w-full text-center leading-tight"
-            title={player.name}
-          >
-            {displayName}
-          </span>
-          <span
-            className={`text-[9px] font-ui tabular-nums leading-none ${
-              player.isBankrupt ? "text-error" : "text-gold-light"
-            }`}
-          >
-            {bankrollText}
-          </span>
-          <div className="flex items-center gap-0.5 flex-wrap justify-center">
-            {player.isBot && <PlayerStatusBadge kind="bot" />}
-            {player.isCurrentTurn && (
-              <PlayerStatusBadge kind="turn" label={player.isMe ? "YOUR TURN" : undefined} />
-            )}
-            {player.connected === false && <PlayerStatusBadge kind="offline" />}
+          <div className="player-seat__avatar-wrap shrink-0">
+            <PlayerAvatar
+              name={player.name}
+              isBot={player.isBot}
+              isMe={player.isMe}
+              avatar={player.avatar}
+              playerId={player.id}
+              size="xs"
+              frameId={player.frameId}
+              seatRingId={player.seatRingId}
+            />
+            {player.isCurrentTurn && <span className="player-seat__turn-pip" aria-hidden="true" />}
+          </div>
+          <div className="min-w-0 flex-1 font-ui">
+            <span translate="no" className="player-seat__compact-name" title={player.name}>
+              {player.name}
+            </span>
+            <span
+              className={`player-seat__compact-amount ${player.isBankrupt ? "text-error" : ""}`}
+            >
+              {player.connected === false
+                ? player.reconnectRemainingSec != null
+                  ? `Away ${player.reconnectRemainingSec}s`
+                  : "Away"
+                : player.currentBet
+                  ? `Bet ${formatSeatAmount(player.currentBet)}`
+                  : bankrollText}
+            </span>
           </div>
         </div>
       </div>
@@ -155,7 +146,7 @@ export default function PlayerSeat({
       role="group"
       aria-label={ariaLabel}
     >
-      <div className="absolute -top-9 left-1/2 -translate-x-1/2 z-[30] pointer-events-none min-h-[1.75rem]">
+      <div className="player-seat__emote">
         <PlayerEmote playerId={player.id} />
       </div>
 
@@ -187,7 +178,7 @@ export default function PlayerSeat({
               className="player-seat__name font-ui truncate"
               title={player.name}
             >
-              {displayName}
+              <span translate="no">{displayName}</span>
             </span>
             {player.badge && (
               <span className="text-[9px] font-ui uppercase tracking-wide px-1 rounded border border-gold/35 text-gold shrink-0">
@@ -243,7 +234,7 @@ export default function PlayerSeat({
       )}
       {player.isCurrentTurn && !player.isMe && (
         <span className="sr-only" aria-live="polite">
-          {player.name}&apos;s turn
+          {`${player.name}'s turn`}
         </span>
       )}
     </div>

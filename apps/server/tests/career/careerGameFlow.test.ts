@@ -146,8 +146,8 @@ describe("Career Game Flow Integration", () => {
 
     const winner = getUserById(userAId)!;
     const loser = getUserById(userBId)!;
-    const expectedWin = calculateNewRating(rating, rating, 1);
-    const expectedLose = calculateNewRating(rating, rating, 0);
+    const expectedWin = calculateNewRating(rating, rating, 1, 0);
+    const expectedLose = calculateNewRating(rating, rating, 0, 0);
 
     const room = createCareerRoom("bronze-1");
     expect(room).toBeTruthy();

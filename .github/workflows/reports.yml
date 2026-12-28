@@ -1,0 +1,27 @@
+name: Reports waiting
+# Fails while crash reports or reports from players are unread, so that GitHub emails the owner. See docs/HOSTING.md.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: reports
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile && pnpm exec turbo build --filter=@kouppi/database
+      - name: Is a report waiting?
+        run: node packages/database/dist/reportsCli.js

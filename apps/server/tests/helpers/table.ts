@@ -4,7 +4,7 @@ import { io as clientIo, type Socket } from "socket.io-client";
 import { createKouppiServer } from "../../src/serverFactory";
 import { getRoom } from "../../src/rooms";
 
-export type TestServer = { url: string; close: () => Promise<void> };
+export type TestServer = { url: string; io: ReturnType<typeof createKouppiServer>["io"]; close: () => Promise<void> };
 
 export async function startTestServer(
   opts: Parameters<typeof createKouppiServer>[0] = { corsOrigin: "*", skipCareerDatabase: true }
@@ -14,6 +14,7 @@ export async function startTestServer(
   const { port } = created.httpServer.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}`,
+    io: created.io,
     close: async () => {
       created.stopCleanup();
       await new Promise<void>((resolve) => created.io.close(() => resolve()));

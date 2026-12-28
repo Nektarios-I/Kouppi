@@ -1,101 +1,81 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+/** Career with two players. Needs the game server from e2e/game-server.mjs. */
+import { expect, test } from "@playwright/test";
+import { needsGameServer, play, player, startMatch, type Player } from "./career";
 
-const API_URL = process.env.PLAYWRIGHT_SERVER_URL ?? "http://127.0.0.1:4000";
-const PASSWORD = "password123";
+needsGameServer();
 
-type RegisteredUser = {
-  token: string;
-  user: Record<string, unknown>;
-};
-
-async function registerCareerUser(page: Page, suffix: string): Promise<RegisteredUser> {
-  const unique = Math.random().toString(36).slice(2, 8);
-  const username = `e2e_${unique}_${suffix}`.slice(0, 20);
-  const response = await page.request.post(`${API_URL}/api/auth/register`, {
-    data: { username, password: PASSWORD },
-  });
-  const responseText = await response.text();
-  expect(response.ok(), `register ${username}: HTTP ${response.status()} ${responseText}`).toBe(true);
-  const body = JSON.parse(responseText) as RegisteredUser & { success: boolean };
-  expect(body.success).toBe(true);
-  return body;
+/** Whoever's turn it is passes. */
+async function passOnce(a: Player, b: Player) {
+  const button = (p: Player) => p.page.getByRole("button", { name: "Pass turn" });
+  await expect
+    .poll(async () => (await button(a).isVisible()) || (await button(b).isVisible()), { timeout: 20_000 })
+    .toBe(true);
+  await button((await button(a).isVisible()) ? a : b).click();
 }
 
-async function authenticatedCareerPage(
-  browser: Browser,
-  suffix: string
-): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  const auth = await registerCareerUser(page, suffix);
-  await context.addInitScript((value) => {
-    localStorage.setItem(
-      "kouppi-auth",
-      JSON.stringify({ state: { token: value.token, user: value.user }, version: 0 })
-    );
-    localStorage.setItem("kouppi_conduct_accepted_v1", "1");
-  }, auth);
-  await page.goto("/career");
-  await expect(page.getByText("Select a League", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: /Bronze League/i }).click();
-  await expect(page.getByRole("button", { name: "Create Waiting Table" }).first()).toBeVisible();
-  return { context, page };
-}
+test("a full match: Play, a lost connection, and the ranking afterwards", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const [a, b] = await startMatch(browser);
+  await passOnce(a, b);
 
-test.describe("Career matchmaking navigation", () => {
-  test("Create Waiting Table navigates to its dedicated configured table page", async ({ browser }) => {
-    const player = await authenticatedCareerPage(browser, "create");
-    try {
-      await player.page.getByRole("button", { name: "Create Waiting Table" }).first().click();
+  // One phone loses its connection and comes back to the same seat.
+  await a.page.context().setOffline(true);
+  await a.page.waitForTimeout(1500);
+  await a.page.context().setOffline(false);
+  await a.page.reload();
+  await expect(a.page.locator("[data-seat-anchor]").first()).toBeVisible({ timeout: 20_000 });
+  await passOnce(a, b);
 
-      await expect(player.page).toHaveURL(/\/career\/table\/career-[a-f0-9-]+$/, {
-        timeout: 15_000,
-      });
-      await expect(player.page.getByText("Waiting table · Ante: 5 · Bet: 5–25")).toBeVisible();
-      await expect(player.page.getByText("1/2", { exact: true })).toBeVisible();
-      await expect(player.page.getByText(/Waiting for an opponent/i)).toBeVisible();
-
-      const tableUrl = player.page.url();
-      await player.page.reload();
-      await expect(player.page).toHaveURL(tableUrl);
-      await expect(player.page.getByText("Waiting table · Ante: 5 · Bet: 5–25")).toBeVisible({
-        timeout: 15_000,
-      });
-      await expect(player.page.getByText("1/2", { exact: true })).toBeVisible();
-    } finally {
-      await player.context.close();
+  // Nobody may leave while chips are in the pot, so both play for all of it until it is empty.
+  const button = (p: Player, name: RegExp) => p.page.getByRole("button", { name });
+  const empty = a.page.getByText("The pot is empty.");
+  for (let i = 0; i < 80 && !(await empty.isVisible()) && (await a.me()).gamesPlayed === 0; i++) {
+    for (const p of [a, b]) {
+      if (!(await button(p, /^Pass turn/).isVisible())) continue;
+      const kouppi = button(p, /^KOUPPI \d+, all in/);
+      if ((await kouppi.isVisible()) && (await kouppi.isEnabled())) {
+        await kouppi.click();
+        await button(p, /^Yes, KOUPPI/).click({ delay: 400 });
+      } else {
+        await button(p, /, set the bet$/).last().click();
+        await button(p, /^Bet \d+/).click();
+      }
     }
-  });
+    await a.page.waitForTimeout(400);
+  }
+  if (await empty.isVisible()) await button(a, /^Leave$/).click();
+  await expect.poll(async () => (await b.me()).gamesPlayed, { timeout: 30_000 }).toBe(1);
 
-  test("two Quick Match players navigate to the same configured table page", async ({ browser }) => {
-    const playerA = await authenticatedCareerPage(browser, "quick_a");
-    const playerB = await authenticatedCareerPage(browser, "quick_b");
-    try {
-      await Promise.all([
-        playerA.page.getByRole("button", { name: "Quick Match" }).first().click(),
-        playerB.page.getByRole("button", { name: "Quick Match" }).first().click(),
-      ]);
+  // Equal chips are a draw, and a draw between equals changes no ranking.
+  const [loser, winner] = [await a.me(), await b.me()].sort((x, y) => x.bankroll - y.bankroll);
+  const draw = loser!.bankroll === winner!.bankroll;
+  expect([loser!.rating, winner!.rating]).toEqual(draw ? [1200, 1200] : [1180, 1220]);
+  if (draw) return;
+  expect(winner!.trophies).toBeGreaterThan(0);
+  expect(loser!.trophies).toBe(0);
+  expect(loser!.bankroll).toBeLessThan(1000);
+});
 
-      await Promise.all([
-        expect(playerA.page).toHaveURL(/\/career\/table\/career-[a-f0-9-]+$/, {
-          timeout: 20_000,
-        }),
-        expect(playerB.page).toHaveURL(/\/career\/table\/career-[a-f0-9-]+$/, {
-          timeout: 20_000,
-        }),
-      ]);
+test("after 20 seconds alone there is something else to do", async ({ browser }) => {
+  const a = await player(browser);
+  await play(a);
+  await a.page.getByRole("button", { name: "Open a table and wait there" }).click({ timeout: 30_000 });
+  await a.page.waitForURL(/\/career\/table\//);
+  await expect(a.page.getByText("1/2", { exact: true })).toBeVisible();
+  // The next player who presses Play sits down there.
+  const b = await player(browser);
+  await play(b);
+  await expect(a.page.getByText("2/2", { exact: true })).toBeVisible();
+  await b.page.waitForURL(a.page.url());
+});
 
-      expect(playerA.page.url()).toBe(playerB.page.url());
-      await Promise.all([
-        expect(playerA.page.getByText("2/2", { exact: true })).toBeVisible(),
-        expect(playerB.page.getByText("2/2", { exact: true })).toBeVisible(),
-        expect(playerA.page.getByText("Waiting table · Ante: 5 · Bet: 5–25")).toBeVisible(),
-        expect(playerB.page.getByText("Waiting table · Ante: 5 · Bet: 5–25")).toBeVisible(),
-      ]);
-      await expect(playerA.page.getByRole("button", { name: "Ready", exact: true })).toBeVisible();
-      await expect(playerB.page.getByRole("button", { name: "Ready", exact: true })).toBeVisible();
-    } finally {
-      await Promise.all([playerA.context.close(), playerB.context.close()]);
-    }
-  });
+test("an exact table under Advanced", async ({ browser }) => {
+  const a = await player(browser);
+  await a.page.getByText("Advanced: choose the exact table").click();
+  await a.page.getByRole("button", { name: /Bronze League/ }).click();
+  await a.page.getByRole("button", { name: "Open a table" }).first().click();
+  await a.page.waitForURL(/\/career\/table\//);
+  await expect(a.page.getByText("Waiting table · Ante: 5 · Bet: 5–25")).toBeVisible();
+  await a.page.reload();
+  await expect(a.page.getByText("1/2", { exact: true })).toBeVisible({ timeout: 15_000 });
 });

@@ -1,13 +1,16 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import React, { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRemoteGameStore, getPersistedActiveRoom } from "@/store/remoteGameStore";
+import { lastSeatRoom } from "@/lib/lastSeat";
+import { savedGuestName, saveGuest } from "@/lib/guestName";
 import ConnectionStatusBanner from "@/components/game/ConnectionStatusBanner";
 import CreateRoomDialog from "../../components/CreateRoomDialog";
 import { useToast } from "@/components/game/Toast";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { HudButton } from "@/components/game/HudButton";
 import {
   LobbyShell,
@@ -33,6 +36,7 @@ export default function LobbyPage() {
   const router = useRouter();
   const { showToast } = useToast();
   const { user, isLoggedIn } = useAuthStore();
+  const signedIn = useSignedIn();
   const {
     connect,
     connected,
@@ -51,6 +55,7 @@ export default function LobbyPage() {
   } = useRemoteGameStore();
 
   const [joinRoomId, setJoinRoomId] = useState("");
+  const [lastSeat, setLastSeat] = useState<string | null>(null);
   const [persistedRoom, setPersistedRoom] = useState<{ code: string; roomId: string } | null>(null);
   const [resuming, setResuming] = useState(false);
   const [spectateSearch, setSpectateSearch] = useState("");
@@ -110,19 +115,19 @@ export default function LobbyPage() {
     if (savedId && savedName) {
       setIdentity(savedId, savedName);
       setLocalName(savedName);
+    } else {
+      setLocalName((typed) => typed || savedGuestName());
     }
   }, [setIdentity, isLoggedIn, user]);
 
   const handleSetName = () => {
     if (!localName.trim()) return;
-    const id = playerId || `player_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    setIdentity(id, localName.trim());
-    sessionStorage.setItem("kouppi_player_id", id);
-    sessionStorage.setItem("kouppi_player_name", localName.trim());
+    setIdentity(saveGuest(localName.trim(), playerId), localName.trim());
   };
 
   useEffect(() => {
     setPersistedRoom(getPersistedActiveRoom());
+    setLastSeat(activeRoomId ? null : lastSeatRoom());
   }, [activeRoomId]);
 
   const handleJoinRoom = async (roomIdOrCode: string, password?: string) => {
@@ -259,6 +264,12 @@ export default function LobbyPage() {
       )
     : spectatorRooms;
 
+  const closePasswordWindow = () => {
+    setPasswordModalOpen(false);
+    setPasswordInput("");
+    setPasswordError(null);
+  };
+
   return (
     <LobbyShell>
       <ConnectionStatusBanner />
@@ -283,7 +294,7 @@ export default function LobbyPage() {
                 size="lg"
               />
               <div>
-                <div className="font-ui font-semibold text-white">{playerName}</div>
+                <div translate="no" className="font-ui font-semibold text-white">{playerName}</div>
                 <div className="text-sm text-gray-400">Ready to play</div>
               </div>
             </div>
@@ -320,12 +331,12 @@ export default function LobbyPage() {
         )}
       </LobbyCard>
 
-      {isLoggedIn() && (
+      {signedIn && (
         <LobbyCard title="Friends Stats" icon="📊">
           <p className="text-sm text-gray-400 font-ui mb-3">
             {casualStats && casualStats.gamesPlayed > 0 ? (
               <>
-                <strong className="text-gold-light">{casualStats.gamesPlayed}</strong> friends games played
+                Games with friends: <strong className="text-gold-light">{casualStats.gamesPlayed}</strong>
                 {casualStats.mvpCount > 0 && (
                   <>
                     {" "}
@@ -343,12 +354,20 @@ export default function LobbyPage() {
         </LobbyCard>
       )}
 
-      {isLoggedIn() && <FriendsPanel />}
+      {signedIn && <FriendsPanel />}
+
+      {lastSeat && !persistedRoom && (
+        <LobbyCard title="Your seat is waiting" icon="↻">
+          <HudButton variant="success" fullWidth onClick={() => router.push(`/join?code=${encodeURIComponent(lastSeat)}`)}>
+            Go back to table {lastSeat}
+          </HudButton>
+        </LobbyCard>
+      )}
 
       {persistedRoom && !activeRoomId && playerName && (
         <LobbyCard title="Resume Game" icon="↻">
           <p className="text-sm text-gray-400 font-ui mb-3">
-            You were in room <strong className="text-gold-light">{persistedRoom.code}</strong>
+            You were in room <strong translate="no" className="text-gold-light">{persistedRoom.code}</strong>
           </p>
           <HudButton
             variant="success"
@@ -381,7 +400,7 @@ export default function LobbyPage() {
           >
             Create Room
           </HudButton>
-          <span className="text-gray-500 text-sm font-ui text-center hidden lg:block">or</span>
+          <span className="text-gray-400 text-sm font-ui text-center hidden lg:block">or</span>
           <div className="flex flex-1 flex-col sm:flex-row gap-3 min-w-0">
             <LobbyInput
               placeholder="Enter room code to join…"
@@ -415,7 +434,7 @@ export default function LobbyPage() {
         icon="♣"
         badge={
           <span className="hud-badge">
-            {waitingRooms.length} room{waitingRooms.length !== 1 ? "s" : ""}
+            {waitingRooms.length}
           </span>
         }
       >
@@ -465,7 +484,7 @@ export default function LobbyPage() {
                   playerCount: room.playerCount,
                   maxPlayers: room.maxPlayers,
                   isPrivate: room.isPrivate,
-                  hostId: room.hostId,
+                  hostName: room.hostName,
                   presetLabel: room.presetLabel,
                 }}
                 actionLabel="Join"
@@ -543,7 +562,7 @@ export default function LobbyPage() {
       <CreateRoomDialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)} />
 
       {passwordModalOpen && (
-        <div className="modal-overlay z-50">
+        <ModalOverlay label="Private Room" onClose={closePasswordWindow}>
           <PreGameCard
             title="Private Room"
             subtitle={
@@ -571,11 +590,7 @@ export default function LobbyPage() {
             <div className="game-modal-footer flex justify-end gap-3">
               <HudButton
                 variant="ghost"
-                onClick={() => {
-                  setPasswordModalOpen(false);
-                  setPasswordInput("");
-                  setPasswordError(null);
-                }}
+                onClick={closePasswordWindow}
                 disabled={joining}
               >
                 Cancel
@@ -595,7 +610,7 @@ export default function LobbyPage() {
               </HudButton>
             </div>
           </PreGameCard>
-        </div>
+        </ModalOverlay>
       )}
     </LobbyShell>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useRewardStore } from "@/store/rewardStore";
 import AuthModal from "@/components/AuthModal";
 import { LobbyShell, LobbyCard } from "@/components/game/LobbyUI";
@@ -19,6 +19,7 @@ import { CosmeticsWardrobe } from "@/components/rewards/CosmeticsWardrobe";
 
 export default function RewardsPage() {
   const { user, isLoggedIn, refreshUser } = useAuthStore();
+  const signedIn = useSignedIn();
   const {
     state,
     isLoading,
@@ -64,7 +65,7 @@ export default function RewardsPage() {
                 Career
               </HudButton>
             </Link>
-            {!isLoggedIn() && (
+            {!signedIn && (
               <HudButton variant="kouppi" size="sm" onClick={() => setShowAuthModal(true)}>
                 Sign In
               </HudButton>
@@ -82,7 +83,7 @@ export default function RewardsPage() {
         </p>
       </div>
 
-      {!isLoggedIn() || !user ? (
+      {!signedIn || !user ? (
         <LobbyCard title="Sign in required" icon="◎">
           <p className="text-gray-400 font-ui text-sm mb-4">
             Rewards are persisted on your account. Sign in to claim daily rewards and track missions.
@@ -99,25 +100,25 @@ export default function RewardsPage() {
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Bankroll</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Bankroll</div>
               <div className="text-lg sm:text-xl font-display font-bold text-gold">
                 {state.currencies.bankroll.toLocaleString()}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Season XP</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Season XP</div>
               <div className="text-lg sm:text-xl font-display font-bold text-white">
                 {state.currencies.seasonXp.toLocaleString()}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Wheel</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Wheel</div>
               <div className="text-lg sm:text-xl font-display font-bold text-gold-light">
                 {state.currencies.wheelTokens}
               </div>
             </div>
             <div className="career-stat-tile text-center">
-              <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Rerolls</div>
+              <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Rerolls</div>
               <div className="text-lg sm:text-xl font-display font-bold text-white">
                 {state.currencies.missionRerollTokens}
               </div>
@@ -187,8 +188,8 @@ export default function RewardsPage() {
             </div>
           </div>
 
-          <p className="mt-6 text-center text-xs text-gray-500 font-ui">
-            UTC daily · ISO weekly · Period {state.dailyPeriodKey} · {state.weeklyPeriodKey}
+          <p className="mt-6 text-center text-xs text-gray-400 font-ui">
+            Daily missions change at midnight (UTC), weekly ones on Monday.
           </p>
         </>
       ) : (

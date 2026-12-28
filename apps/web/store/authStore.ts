@@ -52,8 +52,13 @@ interface AuthState {
   
   // Actions
   login: (username: string, password: string) => Promise<boolean>;
-  register: (username: string, password: string, avatar?: Partial<Avatar>) => Promise<boolean>;
+  /** Creates the account and returns its recovery codes, or null when it failed. */
+  register: (username: string, password: string, ageConfirmed: boolean) => Promise<string[] | null>;
+  /** Choose a new password with a recovery code. */
+  resetPassword: (username: string, code: string, password: string) => Promise<boolean>;
   logout: () => void;
+  /** Sign out on this device only, after the account was deleted. */
+  forgetSession: () => void;
   /** Clear local JWT when the server rejects the session (DB wipe / expired sid). */
   clearStaleSession: (reason?: string) => void;
   refreshUser: () => Promise<void>;
@@ -64,16 +69,16 @@ interface AuthState {
   getAuthHeader: () => Record<string, string>;
 }
 
-function warnAuthDiagnostic(action: "login" | "register" | "me", diagnostic: string) {
+function warnAuthDiagnostic(action: "login" | "register" | "reset" | "me", diagnostic: string) {
   // Developer console only — never include passwords/tokens.
   console.warn(`[Career Auth] ${action}: ${diagnostic}`);
 }
 
 async function postAuth(
-  action: "login" | "register",
+  action: "login" | "register" | "reset",
   path: string,
   body: Record<string, unknown>
-): Promise<{ success: true; token: string; user: UserProfile } | { success: false; error: string }> {
+): Promise<{ success: true; token: string; user: UserProfile; recoveryCodes?: string[] } | { success: false; error: string }> {
   const base = resolveAuthApiBase();
   if (!base.ok) {
     warnAuthDiagnostic(action, base.diagnostic);
@@ -104,7 +109,7 @@ async function postAuth(
   }
 
   if (!response.ok || !parsed.data.success) {
-    const fallback = action === "login" ? "Login failed" : "Registration failed";
+    const fallback = { login: "Login failed", register: "Registration failed", reset: "Could not change the password" }[action];
     return {
       success: false,
       error: mapAuthHttpError(parsed.status, parsed.data, fallback),
@@ -115,6 +120,7 @@ async function postAuth(
     success: true,
     token: parsed.data.token,
     user: parsed.data.user,
+    recoveryCodes: parsed.data.recoveryCodes,
   };
 }
 
@@ -142,26 +148,30 @@ export const useAuthStore = create<AuthState>()(
         return true;
       },
       
-      register: async (username: string, password: string, avatar?: Partial<Avatar>) => {
+      register: async (username: string, password: string, ageConfirmed: boolean) => {
         set({ isLoading: true, error: null });
-        const result = await postAuth("register", "/api/auth/register", {
-          username,
-          password,
-          avatar,
-        });
+        const result = await postAuth("register", "/api/auth/register", { username, password, ageConfirmed });
+        if (!result.success) {
+          set({ isLoading: false, error: result.error });
+          return null;
+        }
+        set({ token: result.token, user: result.user, isLoading: false, error: null });
+        return result.recoveryCodes ?? [];
+      },
+
+      resetPassword: async (username: string, code: string, password: string) => {
+        set({ isLoading: true, error: null });
+        const result = await postAuth("reset", "/api/auth/reset", { username, code, password });
         if (!result.success) {
           set({ isLoading: false, error: result.error });
           return false;
         }
-        set({
-          token: result.token,
-          user: result.user,
-          isLoading: false,
-          error: null,
-        });
+        set({ token: result.token, user: result.user, isLoading: false, error: null });
         return true;
       },
-      
+
+      forgetSession: () => set({ token: null, user: null, error: null }),
+
       logout: () => {
         const { token } = get();
         const base = resolveAuthApiBase();
@@ -240,3 +250,10 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+/**
+ * Whether somebody is signed in, for use while rendering. The first render in the browser must
+ * equal the server's, which knows no account; isLoggedIn() reads the stored account at once and
+ * is right only in effects and event handlers.
+ */
+export const useSignedIn = () => useAuthStore((s) => !!s.token && !!s.user);

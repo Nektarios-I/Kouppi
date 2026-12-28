@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { HudButton } from "./HudButton";
 import { SHISTRI_DEFAULT_PERCENT } from "@kouppi/game-core";
 
@@ -32,10 +32,32 @@ function clampBet(value: number, min: number, max: number) {
 function ActionAmountLabel({ label, amount }: { label: string; amount: number | string }) {
   return (
     <span className="game-action-btn-stack">
-      <span className="game-action-btn-label">{label}</span>
+      <span className="game-action-btn-label">{label}</span>{" "}
       <span className="game-action-btn-amount tabular-nums">{amount}</span>
     </span>
   );
+}
+
+const TOO_SOON_MS = 350;
+
+/** A tap meant for "Next turn" must not play a button that has just appeared under the finger. */
+function useTapGuard(shown: unknown) {
+  const shownAt = useRef(0);
+  const ignore = useRef(false);
+  useLayoutEffect(() => {
+    shownAt.current = Date.now();
+  }, [shown]);
+  return {
+    onPointerDownCapture: (e: React.PointerEvent) => {
+      ignore.current = e.pointerType === "touch" && Date.now() - shownAt.current < TOO_SOON_MS;
+    },
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!ignore.current) return;
+      ignore.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
 }
 
 export default function GameActionPanel({
@@ -57,6 +79,9 @@ export default function GameActionPanel({
   onKouppi,
   onShistri,
 }: GameActionPanelProps) {
+  // Both put chips on the table that cannot be taken back, so a stray tap must not play them.
+  const [asking, setAsking] = useState<"kouppi" | "shistri" | null>(null);
+  const guard = useTapGuard(asking);
   const betValid = bet >= minBet && bet <= maxBet && bet > 0;
   const quickAmounts = [
     { label: "Min", value: minBet },
@@ -70,7 +95,7 @@ export default function GameActionPanel({
     : "SHISTRI not available for these cards";
 
   return (
-    <div className="game-action-panel">
+    <div className="game-action-panel" {...guard}>
       <div className="game-action-dock-inner">
         <div className="game-action-header game-action-header--compact">
           <div className="game-action-stats font-ui">
@@ -95,6 +120,33 @@ export default function GameActionPanel({
           </div>
         )}
 
+        {asking && !disabled ? (
+          <div className="game-action-confirm font-ui" role="group" aria-label={`Confirm ${asking.toUpperCase()}`}>
+            <p>
+              {asking === "kouppi"
+                ? `Play for the whole pot: ${pot} chips?`
+                : `Play SHISTRI for ${shistriAmount} chips?`}
+            </p>
+            {/* "Yes" is on the left, away from the KOUPPI button, so a double tap cannot confirm. */}
+            <div className="game-action-confirm-buttons">
+              <HudButton
+                variant={asking}
+                autoFocus
+                onClick={() => {
+                  setAsking(null);
+                  if (asking === "kouppi") onKouppi();
+                  else onShistri();
+                }}
+              >
+                Yes, {asking.toUpperCase()}
+              </HudButton>
+              <HudButton variant="ghost" onClick={() => setAsking(null)}>
+                Cancel
+              </HudButton>
+            </div>
+          </div>
+        ) : (
+          <>
         <div className="game-action-quick-row">
           {quickAmounts.map((q) => (
             <button
@@ -103,9 +155,9 @@ export default function GameActionPanel({
               className={`hud-chip-quick ${bet === q.value ? "hud-chip-quick-active" : ""}`}
               disabled={disabled || q.value > maxBet || q.value < minBet}
               onClick={() => onBetChange(clampBet(q.value, minBet, maxBet))}
-              aria-label={`Set bet to ${q.value}`}
+              aria-label={`${q.label} ${q.value}, set the bet`}
             >
-              <span className="hud-chip-quick-label">{q.label}</span>
+              <span className="hud-chip-quick-label">{q.label}</span>{" "}
               <span className="hud-chip-quick-value tabular-nums">{q.value}</span>
             </button>
           ))}
@@ -127,6 +179,7 @@ export default function GameActionPanel({
           />
           <input
             type="number"
+            inputMode="numeric"
             className="game-action-bet-input font-mono tabular-nums"
             value={bet}
             min={minBet}
@@ -134,6 +187,7 @@ export default function GameActionPanel({
             disabled={disabled}
             onChange={(e) => onBetChange(parseInt(e.target.value || "0", 10))}
             aria-label="Bet amount"
+            onFocus={(e) => e.target.select()}
           />
         </div>
 
@@ -155,9 +209,9 @@ export default function GameActionPanel({
 
           <HudButton
             variant="kouppi"
-            onClick={onKouppi}
+            onClick={() => setAsking("kouppi")}
             disabled={disabled || !canKouppi}
-            aria-label={`KOUPPI all-in ${pot}`}
+            aria-label={`KOUPPI ${pot}, all in`}
             title={canKouppi ? `Take the pot (${pot})` : "Cannot KOUPPI"}
           >
             <ActionAmountLabel label="KOUPPI" amount={pot} />
@@ -165,7 +219,7 @@ export default function GameActionPanel({
 
           <HudButton
             variant="shistri"
-            onClick={onShistri}
+            onClick={() => setAsking("shistri")}
             disabled={disabled || !shistriEligible}
             aria-label={
               shistriEligible
@@ -185,9 +239,8 @@ export default function GameActionPanel({
           </HudButton>
         </div>
 
-        <p className="game-action-hint font-ui">
-          Range {minBet}–{maxBet}
-        </p>
+          </>
+        )}
       </div>
     </div>
   );

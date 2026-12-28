@@ -47,7 +47,7 @@ describe("AUTH-NET-001 auth HTTP integration", () => {
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
     const data = await res.json();
     expect(res.status).toBe(201);
@@ -63,12 +63,12 @@ describe("AUTH-NET-001 auth HTTP integration", () => {
     await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
     const res = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
     const data = await res.json();
     expect(res.status).toBe(409);
@@ -94,13 +94,13 @@ describe("AUTH-NET-001 auth HTTP integration", () => {
     await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
 
     const ok = await fetch(`${baseUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
     const okData = await ok.json();
     expect(ok.status).toBe(200);
@@ -123,7 +123,7 @@ describe("AUTH-NET-001 auth HTTP integration", () => {
     const reg = await fetch(`${baseUrl}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password: "password123" }),
+      body: JSON.stringify({ username, password: "password123", ageConfirmed: true }),
     });
     const { token } = await reg.json();
 

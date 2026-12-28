@@ -1,5 +1,6 @@
 "use client";
 
+import { translate } from "@/lib/i18n";
 import { useMemo } from "react";
 import { HudButton } from "./HudButton";
 import { LobbyInput } from "./LobbyUI";
@@ -20,13 +21,14 @@ export default function RoomInvitePanel({
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: "Join my KOUPPI game",
-          text: `Join room ${roomCode}`,
+          title: translate("Join my KOUPPI game"),
+          text: translate(`Join room ${roomCode}`),
           url: joinUrl,
         });
         return;
-      } catch {
-        // fall through to copy
+      } catch (e) {
+        // Closing the share sheet is not a request to copy.
+        if ((e as Error)?.name === "AbortError") return;
       }
     }
     onCopyLink();
@@ -35,20 +37,20 @@ export default function RoomInvitePanel({
   return (
     <div className="space-y-3">
       <div className="text-center py-3 rounded-xl bg-black/30 border border-gold/20">
-        <p className="text-xs text-gray-500 font-ui uppercase tracking-widest mb-1">Room Code</p>
+        <p className="text-xs text-gray-400 font-ui uppercase tracking-widest mb-1">Room Code</p>
         <p className="font-display text-3xl sm:text-4xl font-bold text-gold-light tracking-[0.35em]">
-          {roomCode}
+          <span translate="no">{roomCode}</span>
         </p>
       </div>
+      <HudButton variant="success" size="lg" fullWidth onClick={handleShare}>
+        Share invite link
+      </HudButton>
       <div className="flex gap-2">
-        <LobbyInput readOnly value={joinUrl} className="flex-1 text-xs sm:text-sm" />
+        <LobbyInput readOnly aria-label="Invite link" value={joinUrl} className="flex-1 text-xs sm:text-sm" />
         <HudButton variant="bet" size="sm" onClick={onCopyLink}>
           Copy
         </HudButton>
       </div>
-      <HudButton variant="ghost" size="sm" fullWidth onClick={handleShare}>
-        Share invite
-      </HudButton>
     </div>
   );
 }

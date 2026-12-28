@@ -6,6 +6,15 @@ import { connectionProblem, getServerUrl } from "@/lib/serverUrl";
 import type { PublicGameState } from "@kouppi/game-core";
 import { SHISTRI_DEFAULT_MIN_CHIP, SHISTRI_DEFAULT_PERCENT } from "@kouppi/game-core";
 import { formatSocketError } from "@/lib/errorMessages";
+import {
+  copySeat,
+  forgetLastSeat,
+  SESSION_JOIN_TOKEN_KEY,
+  SESSION_ROOM_ID_KEY,
+  SESSION_ROOM_KEY,
+  SESSION_SPECTATOR_KEY,
+} from "@/lib/lastSeat";
+import { checkOnReturn } from "@/lib/keepAlive";
 import { isPlayerMuted } from "@/lib/mutedPlayers";
 import { useAuthStore } from "@/store/authStore";
 
@@ -35,6 +44,7 @@ export type RoomInfo = {
   maxPlayers: number;
   started: boolean;
   hostId?: string;
+  hostName?: string;
   spectatorsAllowed?: boolean;
   spectatorCount?: number;
   isPrivate?: boolean;
@@ -68,10 +78,6 @@ export type AvatarConfig = {
   id: string;
 };
 
-const SESSION_ROOM_KEY = "kouppi_active_room_code";
-const SESSION_ROOM_ID_KEY = "kouppi_active_room_id";
-const SESSION_SPECTATOR_KEY = "kouppi_active_room_spectator";
-const SESSION_JOIN_TOKEN_KEY = "kouppi_join_session_token";
 
 let joinRoomInFlight: Promise<{ success: boolean; error?: string; code?: string }> | null = null;
 let joinSpectatorInFlight: Promise<{ success: boolean; error?: string; code?: string }> | null = null;
@@ -79,6 +85,7 @@ let joinSpectatorInFlight: Promise<{ success: boolean; error?: string; code?: st
 function persistJoinSessionToken(token: string) {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.setItem(SESSION_JOIN_TOKEN_KEY, token);
+  copySeat();
 }
 
 function getPersistedJoinSessionToken(): string | null {
@@ -103,6 +110,7 @@ function clearActiveRoomSession() {
   sessionStorage.removeItem(SESSION_ROOM_KEY);
   sessionStorage.removeItem(SESSION_ROOM_ID_KEY);
   sessionStorage.removeItem(SESSION_SPECTATOR_KEY);
+  if (getPersistedJoinSessionToken()) forgetLastSeat();
   clearJoinSessionToken();
 }
 
@@ -174,6 +182,8 @@ type RemoteStore = {
   
   // Round end state
   roundEnded: boolean;
+  /** No new round starts at this table. */
+  tableOver: boolean;
   sessionSummary: SessionSummary | null;
   // Round decision state (stay/leave + countdown)
   roundDecision: { active: boolean; remaining: number; deadlineTs: number; choices: Record<string, "stay"|"leave"|null> } | null;
@@ -241,7 +251,7 @@ type RemoteStore = {
   // Spectator actions
   joinAsSpectator: (roomId: string, password?: string) => Promise<{ success: boolean; error?: string; code?: string }>;
   leaveSpectator: () => void;
-  reportPlayer: (targetId: string, reason: string) => Promise<{ success: boolean; error?: string }>;
+  reportPlayer: (targetId: string, reason: string, details?: string) => Promise<{ success: boolean; error?: string }>;
   banPlayer: (targetId: string) => Promise<{ success: boolean; error?: string; code?: string }>;
   setRoomChatMuted: (muted: boolean) => Promise<{ success: boolean; error?: string }>;
   mutePlayerChat: (targetId: string, muted: boolean) => Promise<{ success: boolean; error?: string }>;
@@ -269,6 +279,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
   state: null,
   turnTimer: null,
   roundEnded: false,
+  tableOver: false,
   roundDecision: null,
   sessionSummary: null,
   playerTimeout: null,
@@ -287,8 +298,10 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     const existingSocket = get().socket;
     if (existingSocket?.connected) return;
     if (existingSocket) {
-      existingSocket.removeAllListeners();
-      existingSocket.disconnect();
+      // Still connecting or reconnecting: keep it. A second one would join the room
+      // twice, and the server would not know which of them is the player.
+      existingSocket.connect();
+      return;
     }
     
     const s = io(serverUrl, {
@@ -296,23 +309,50 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       reconnection: true,
       reconnectionAttempts: Infinity, // a sleeping server needs about a minute
       reconnectionDelay: 500,
+      reconnectionDelayMax: 3000,
       // Match Career lobby: allow polling fallback (websocket-only breaks some hosts / proxies).
       transports: ["websocket", "polling"],
     });
 
-    set({ connectionStatus: "connecting" });
+    set({ socket: s, connectionStatus: "connecting" });
     
     s.on("connect", () => {
       set({ socket: s, connected: true, connectionStatus: "connected", lastError: null });
       get().listRooms();
     });
 
+    /** The seat is gone: forget the table and say why. The room page then leaves by itself. */
+    const loseTable = (why: string) => {
+      clearActiveRoomSession();
+      set({
+        roomId: null,
+        roomCode: null,
+        isHost: false,
+        hostId: null,
+        isSpectator: false,
+        state: null,
+        playersInRoom: [],
+        spectatorsInRoom: [],
+        gameStarted: false,
+        roomConfig: null,
+        turnTimer: null,
+        roundEnded: false,
+        tableOver: false,
+        roundDecision: null,
+        playerTimeout: null,
+        chatMessages: [],
+        activeEmotes: [],
+        lastError: why,
+      });
+    };
+
     s.io.on("reconnect_attempt", () => {
       set({ connectionStatus: "reconnecting" });
     });
 
     s.io.on("reconnect", () => {
-      set({ connectionStatus: "connected", connected: true });
+      // An action sent just before the connection dropped will get no answer.
+      set({ connectionStatus: "connected", connected: true, pendingIntent: null });
       const { roomId, playerId, playerName, isSpectator } = get();
       if (!roomId || !playerId || !playerName) return;
 
@@ -331,24 +371,20 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           return attemptRejoin(tryCount + 1);
         }
 
+        if (result.code === "room_not_found") {
+          loseTable(
+            isCareer
+              ? "This match ended, or was stopped by a server update. Your account shows the result."
+              : "This room no longer exists. The server may have restarted for an update."
+          );
+          return;
+        }
         set({ lastError: result.error || "Failed to rejoin room after reconnect" });
       };
 
       void attemptRejoin();
     });
 
-    if (typeof document !== "undefined") {
-      const onVisibility = () => {
-        if (document.visibilityState !== "visible") return;
-        const sock = get().socket;
-        if (sock && !sock.connected) {
-          set({ connectionStatus: "reconnecting" });
-          sock.connect();
-        }
-      };
-      document.addEventListener("visibilitychange", onVisibility);
-    }
-    
     s.on("disconnect", () => set({ connected: false, connectionStatus: "reconnecting" }));
     
     s.on("state", (snapshot: any) => {
@@ -357,6 +393,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           state: null,
           gameStarted: false,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           turnTimer: null,
           pendingIntent: null,
@@ -424,6 +461,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           roomConfig: null,
           turnTimer: null,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           playerTimeout: null,
           chatMessages: [],
@@ -456,24 +494,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         server_restarting: "The server is restarting, so this match was stopped. No chips changed hands.",
         no_eligible_players: "Room closed — no eligible players remain",
       };
-      set({
-        roomId: null,
-        isHost: false,
-        hostId: null,
-        isSpectator: false,
-        state: null,
-        playersInRoom: [],
-        spectatorsInRoom: [],
-        gameStarted: false,
-        roomConfig: null,
-        turnTimer: null,
-        roundEnded: false,
-        roundDecision: null,
-        playerTimeout: null,
-        chatMessages: [],
-        activeEmotes: [],
-        lastError: reasonMessages[data.reason] || "Room closed",
-      });
+      loseTable(reasonMessages[data.reason] || "Room closed");
     });
     
     // Turn timer updates
@@ -494,6 +515,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       set((prev) => ({
         roundDecision: null,
         roundEnded: data.started ? false : prev.roundEnded,
+        tableOver: !data.started,
       }));
     });
 
@@ -519,6 +541,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         state: null,
         gameStarted: false,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         sessionSummary: null,
         turnTimer: null,
@@ -547,26 +570,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         banned_by_host: "You were banned from this room",
       };
 
-      clearActiveRoomSession();
-      set({
-        roomId: null,
-        roomCode: null,
-        isHost: false,
-        hostId: null,
-        isSpectator: false,
-        state: null,
-        playersInRoom: [],
-        spectatorsInRoom: [],
-        gameStarted: false,
-        roomConfig: null,
-        turnTimer: null,
-        roundEnded: false,
-        roundDecision: null,
-        playerTimeout: null,
-        chatMessages: [],
-        activeEmotes: [],
-        lastError: kickMessages[data.reason] || "You were removed from the room",
-      });
+      loseTable(kickMessages[data.reason] || "You were removed from the room");
     });
     
     s.on("rooms", (rooms: RoomInfo[]) => set({ rooms: rooms || [] }));
@@ -643,6 +647,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         roomConfig: null,
         turnTimer: null,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         playerTimeout: null,
         chatMessages: [],
@@ -680,6 +685,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       roomConfig: null,
       turnTimer: null,
       roundEnded: false,
+      tableOver: false,
       roundDecision: null,
       playerTimeout: null,
       chatMessages: [],
@@ -923,7 +929,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       }, (err: any, snap: any, roomData: any) => {
         if (err) {
           set({ lastError: err.message || "Subscribe failed" });
-          resolve({ success: false, error: err.message || err.code });
+          resolve({ success: false, error: err.message || err.code, code: err.code });
         } else {
           const isHost = roomData?.hostId === playerId;
           const players: PlayerInfo[] = roomData?.players || snap?.players?.map((p: any) => ({ id: p.id, name: p.name, avatar: p.avatar })) || [];
@@ -966,6 +972,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
         roomConfig: null,
         turnTimer: null,
         roundEnded: false,
+        tableOver: false,
         roundDecision: null,
         playerTimeout: null,
         chatMessages: [],
@@ -997,6 +1004,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           roomConfig: null,
           turnTimer: null,
           roundEnded: false,
+          tableOver: false,
           roundDecision: null,
           playerTimeout: null,
           chatMessages: [],
@@ -1073,6 +1081,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
           set({ 
             state: snap,
             roundEnded: false,
+            tableOver: false,
             sessionSummary: null,
             turnTimer: null,
             lastError: null,
@@ -1097,6 +1106,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
             state: null,
             gameStarted: false,
             roundEnded: false,
+            tableOver: false,
             roundDecision: null,
             sessionSummary: null,
             turnTimer: null,
@@ -1278,6 +1288,7 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
       roomConfig: null,
       turnTimer: null,
       roundEnded: false,
+      tableOver: false,
       roundDecision: null,
       playerTimeout: null,
       chatMessages: [],
@@ -1288,11 +1299,11 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
   },
 
-  reportPlayer: (targetId, reason) => {
+  reportPlayer: (targetId, reason, details) => {
     const { socket, roomId } = get();
     if (!socket || !roomId) return Promise.resolve({ success: false, error: "Not in a room" });
     return new Promise((resolve) => {
-      socket.emit("reportPlayer", { roomId, targetId, reason }, (err: any) => {
+      socket.emit("reportPlayer", { roomId, targetId, reason, details }, (err: any) => {
         if (err) resolve({ success: false, error: formatSocketError(err.code, err.message) });
         else resolve({ success: true });
       });
@@ -1344,6 +1355,8 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
   },
 }));
+
+checkOnReturn(() => useRemoteGameStore.getState().socket);
 
 /**
  * After signing out, an account's ID must not be reused for guest play: the server

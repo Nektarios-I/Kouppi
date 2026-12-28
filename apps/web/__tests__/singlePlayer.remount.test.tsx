@@ -16,10 +16,6 @@ vi.mock("next/dynamic", () => ({
   },
 }));
 
-vi.mock("@/components/SoundControl", () => ({
-  __esModule: true,
-  default: () => null,
-}));
 
 import Page from "@/app/play/single/page";
 
@@ -33,7 +29,7 @@ describe("SP-CFG-001 /play/single remount", () => {
     useGameStore.getState().resetSinglePlayer();
   });
 
-  it("shows Table Settings dialog on entry even after a prior configured session", () => {
+  it("shows the start window on entry even after a prior configured session", () => {
     const roomBefore = useRemoteGameStore.getState().roomId;
 
     useGameStore.getState().configureSinglePlayer({
@@ -52,7 +48,7 @@ describe("SP-CFG-001 /play/single remount", () => {
     // Mount effect resets SP session before paint.
     expect(useGameStore.getState().ready).toBe(false);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText(/Table Settings/i)).toBeInTheDocument();
+    expect(screen.getByText(/Play against bots/i)).toBeInTheDocument();
 
     unmount();
 

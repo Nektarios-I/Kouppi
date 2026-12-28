@@ -1,5 +1,6 @@
 "use client";
 
+import ModalOverlay from "@/components/game/ModalOverlay";
 import { PreGameCard, LobbyInput, LobbyField, LobbyAlert } from "./LobbyUI";
 import { HudButton } from "./HudButton";
 
@@ -27,7 +28,7 @@ export default function RoomPasswordModal({
   subtitle,
 }: RoomPasswordModalProps) {
   return (
-    <div className="modal-overlay z-50">
+    <ModalOverlay label={title} onClose={onCancel}>
       <PreGameCard
         title={title}
         subtitle={subtitle ?? `Room ${roomId} requires a password.`}
@@ -52,6 +53,6 @@ export default function RoomPasswordModal({
           </HudButton>
         </div>
       </PreGameCard>
-    </div>
+    </ModalOverlay>
   );
 }

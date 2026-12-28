@@ -111,7 +111,7 @@ export default function PlayerAvatar({
       }}
       aria-hidden="true"
     >
-      <span className="leading-none select-none font-ui font-semibold tracking-tight text-white/85">
+      <span translate="no" className="leading-none select-none font-ui font-semibold tracking-tight text-white/85">
         {initials}
       </span>
     </div>

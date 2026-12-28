@@ -42,7 +42,7 @@ describe("GameActionPanel SHISTRI stake display", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Bet 10" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /KOUPPI all-in 100/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /KOUPPI 100, all in/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: /SHISTRI 7 chips \(7% of pot\)/i })).toBeEnabled();
     expect(screen.queryByText(/Risk:/i)).not.toBeInTheDocument();
     expect(screen.getByTitle("SHISTRI 7 (7% of pot)")).toBeInTheDocument();

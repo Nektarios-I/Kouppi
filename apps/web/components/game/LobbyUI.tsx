@@ -87,7 +87,7 @@ export function LobbyCard({
   children,
   className = "",
 }: {
-  title: string;
+  title: React.ReactNode;
   icon?: React.ReactNode;
   badge?: React.ReactNode;
   children: React.ReactNode;
@@ -141,7 +141,7 @@ export interface RoomRowData {
   playerCount: number;
   maxPlayers: number;
   isPrivate?: boolean;
-  hostId?: string;
+  hostName?: string;
   spectatorCount?: number;
   presetLabel?: string;
   live?: boolean;
@@ -172,7 +172,7 @@ export function RoomRow({
         </div>
         <div className="min-w-0">
           <div className="font-ui font-semibold text-white truncate flex items-center gap-2">
-            {room.code || room.id}
+            <span translate="no">{room.code || room.id}</span>
             {room.isPrivate && (
               <span className="text-gold text-xs" title="Private">
                 🔒
@@ -182,7 +182,7 @@ export function RoomRow({
               <span className="hud-badge hud-badge-live text-[10px] py-0">LIVE</span>
             )}
             {room.presetLabel && (
-              <span className="text-gray-500 text-[10px] font-ui">{room.presetLabel}</span>
+              <span className="text-gray-400 text-[10px] font-ui">{room.presetLabel}</span>
             )}
           </div>
           <div className="text-xs sm:text-sm text-gray-400 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
@@ -192,9 +192,9 @@ export function RoomRow({
             {room.spectatorCount !== undefined && room.spectatorCount > 0 && (
               <span className="text-purple-300">{room.spectatorCount} watching</span>
             )}
-            {room.hostId && (
-              <span className="text-gray-500 truncate max-w-[120px]">
-                Host {room.hostId.slice(0, 8)}…
+            {room.hostName && (
+              <span className="text-gray-400 truncate max-w-[120px]">
+                Host <span translate="no">{room.hostName}</span>
               </span>
             )}
           </div>
@@ -226,7 +226,7 @@ export function LobbyEmpty({
     <div className="text-center py-10 sm:py-12">
       <div className="text-5xl mb-3 opacity-30 font-display">{icon}</div>
       <p className="text-gray-400 font-ui">{title}</p>
-      {hint && <p className="text-sm text-gray-500 mt-1 font-ui">{hint}</p>}
+      {hint && <p className="text-sm text-gray-400 mt-1 font-ui">{hint}</p>}
     </div>
   );
 }

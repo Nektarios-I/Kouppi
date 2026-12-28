@@ -195,7 +195,7 @@ describe("PokerTable chip integration", () => {
     expect(container.querySelector("[data-bankroll-anchor='you']")).toBeTruthy();
     expect(container.querySelector("[data-bankroll-anchor='bot']")).toBeTruthy();
     expect(screen.getByRole("group", { name: /pot: 125 chips/i })).toBeInTheDocument();
-    expect(screen.getByText("Dealer")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: /^Dealer/ })).toBeInTheDocument();
   });
 
   it("does not render legacy red/gray ornamental tray chips", () => {

@@ -75,7 +75,7 @@ function AvatarGrid({
   };
 
   if (filtered.length === 0) {
-    return <p className="avatar-picker-empty font-ui">No portraits match “{query.trim()}”.</p>;
+    return <p className="avatar-picker-empty font-ui">{`No portraits match “${query.trim()}”.`}</p>;
   }
 
   return (
@@ -222,7 +222,7 @@ export default function AvatarPicker({
           />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-500 font-ui uppercase tracking-wide">Preview</p>
+          <p className="text-xs text-gray-400 font-ui uppercase tracking-wide">Preview</p>
           <p className="font-ui font-medium text-gray-200 truncate">{selectedId}</p>
         </div>
         <HudButton variant="success" size="sm" onClick={handleSelect}>
@@ -243,7 +243,7 @@ export default function AvatarPicker({
         autoComplete="off"
       />
 
-      <p className="text-xs text-gray-500 font-ui uppercase tracking-wide mb-2">Portrait</p>
+      <p className="text-xs text-gray-400 font-ui uppercase tracking-wide mb-2">Portrait</p>
       <AvatarGrid selectedId={selectedId} onPick={setSelectedId} query={query} />
 
       {variant === "popover" ? (

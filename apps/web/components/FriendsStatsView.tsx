@@ -45,19 +45,19 @@ export function FriendsStatsSummary({ stats }: { stats: FriendsStatsData }) {
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
       <div className="rounded-lg bg-black/30 border border-white/10 p-4 text-center">
         <p className="text-2xl font-display text-gold-light">{stats.gamesPlayed}</p>
-        <p className="text-xs text-gray-500 font-ui mt-1">Games played</p>
+        <p className="text-xs text-gray-400 font-ui mt-1">Games played</p>
       </div>
       <div className="rounded-lg bg-black/30 border border-white/10 p-4 text-center">
         <p className="text-2xl font-display text-gold-light">{stats.mvpCount}</p>
-        <p className="text-xs text-gray-500 font-ui mt-1">MVP tables</p>
+        <p className="text-xs text-gray-400 font-ui mt-1">MVP tables</p>
       </div>
       <div className="rounded-lg bg-black/30 border border-white/10 p-4 text-center">
         <p className="text-2xl font-display text-gold-light">{mvpRate}%</p>
-        <p className="text-xs text-gray-500 font-ui mt-1">MVP rate</p>
+        <p className="text-xs text-gray-400 font-ui mt-1">MVP rate</p>
       </div>
       <div className="rounded-lg bg-black/30 border border-white/10 p-4 text-center">
         <p className="text-2xl font-display text-gold-light">{stats.recentSessions.length}</p>
-        <p className="text-xs text-gray-500 font-ui mt-1">Recent sessions</p>
+        <p className="text-xs text-gray-400 font-ui mt-1">Recent sessions</p>
       </div>
     </div>
   );
@@ -71,14 +71,14 @@ export function FriendsSessionRow({ session }: { session: CasualSessionSummary }
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-display text-gold-light tracking-wide">{session.roomCode}</span>
+          <span translate="no" className="font-display text-gold-light tracking-wide">{session.roomCode}</span>
           {session.wasMvp && (
             <span className="text-xs font-ui px-2 py-0.5 rounded-full bg-gold/20 text-gold-light border border-gold/30">
               MVP
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-500 font-ui mt-1">{formatDate(session.endedAt)}</p>
+        <p className="text-xs text-gray-400 font-ui mt-1">{formatDate(session.endedAt)}</p>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-ui text-gray-400">
         <span>
@@ -100,7 +100,7 @@ export function FriendsSessionRow({ session }: { session: CasualSessionSummary }
 
 export function FriendsStatsEmpty() {
   return (
-    <p className="text-sm text-gray-500 font-ui text-center py-8">
+    <p className="text-sm text-gray-400 font-ui text-center py-8">
       No friends games recorded yet. Create a room and play with logged-in friends — your stats appear here when the table closes.
     </p>
   );

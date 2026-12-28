@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { acceptRules, expectReachable, fixSeed, seedWithPair } from "./helpers";
+import { acceptRules, expectReachable, startSingle } from "./helpers";
 
 const SIZES = [
   [320, 568], [360, 640], [360, 740], [390, 844], [430, 932], // phones upright
@@ -26,9 +26,7 @@ for (const [width, height] of SIZES) {
 
     test("Pass and Bet stay on screen when a pair is dealt", async ({ page }) => {
       await acceptRules(page);
-      await fixSeed(page, seedWithPair());
-      await page.goto("/play/single");
-      await page.getByRole("button", { name: "Start Game" }).evaluate((b: HTMLElement) => b.click());
+      await startSingle(page, { pair: true });
       await expect(page.getByText(/no winning card/)).toBeVisible();
       await expectReachable(page, "Pass turn", 44);
       await expectReachable(page, /^Bet \d+/, 44);

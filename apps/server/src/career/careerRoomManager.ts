@@ -15,7 +15,9 @@ import { getAnteOptionById, CAREER_TIERS, canAffordAnte, type AnteTier, type Ant
 import type { MatchFound } from "./queue.js";
 import { runSafely } from "../security/socketGuard.js";
 import {
-  calculateMultiplayerTrophyChange,
+  calculateTrophyChange,
+  countPairMatches,
+  rankedShare,
   calculateNewRating,
   completeMatch,
   createMatch,
@@ -24,6 +26,9 @@ import {
   getRawDb,
   getUserById,
   onCareerMatchFinished,
+  recordSeasonResult,
+  saveTableMatch,
+  tableChanges,
   updateMatchStats,
   updateRatingAndTrophies,
 } from "@kouppi/database";
@@ -40,15 +45,19 @@ import {
   RECONNECT_GRACE_MS,
 } from "../rooms.js";
 import { runCareerGameKickoff } from "./careerGameKickoff.js";
+import type { CareerMetadata } from "../types.js";
 import type { TableConfig } from "@kouppi/game-core";
 import { SHISTRI_DEFAULT_MIN_CHIP, SHISTRI_DEFAULT_PERCENT, defaultAnteProgression } from "@kouppi/game-core";
 import { CAREER_TABLE_DECK_POLICY } from "../config/deckRules.js";
+import { isOn } from "../config/features.js";
 
-/** Career ranked waiting / Quick Match tables are 1v1. */
+/** Quick Match is 1v1. A waiting table may be opened for up to 6 (docs/LATER_FEATURES.md). */
 const MAX_PLAYERS_PER_ROOM = 2;
-/** Production default: 60s after both players Ready. */
-let AUTO_START_DELAY_MS = 60_000;
-const DEFAULT_AUTO_START_DELAY_MS = 60_000;
+/** Tables with more than two seats start with this many, without waiting for empty seats. */
+const MIN_AT_BIG_TABLE = 3;
+/** 60 seconds after both players are ready; browser tests use a shorter time. */
+const DEFAULT_AUTO_START_DELAY_MS = (Number(process.env.CAREER_COUNTDOWN_SECONDS) || 60) * 1000;
+let AUTO_START_DELAY_MS = DEFAULT_AUTO_START_DELAY_MS;
 const CAREER_ROOM_PREFIX = "career-";
 
 function safePublicCosmetics(userId: string) {
@@ -177,7 +186,7 @@ export function findAvailableRoom(anteId: string): CareerRoom | null {
 /**
  * Create a new career room
  */
-export function createCareerRoom(anteId: string): CareerRoom | null {
+export function createCareerRoom(anteId: string, seats = MAX_PLAYERS_PER_ROOM): CareerRoom | null {
   const option = getAnteOptionById(anteId);
   if (!option) return null;
 
@@ -190,7 +199,7 @@ export function createCareerRoom(anteId: string): CareerRoom | null {
     maxBet: option.ante.maxBet,
     buyIn: option.ante.buyIn,
     players: [],
-    maxPlayers: MAX_PLAYERS_PER_ROOM,
+    maxPlayers: seats,
     status: "waiting",
     autoStartTimer: null,
     autoStartAt: null,
@@ -436,7 +445,7 @@ export function beginCareerDisconnectGrace(
 
 /**
  * Set Career waiting-room Ready flag. Countdown starts only when
- * the room is full (maxPlayers) and every seated player is ready.
+ * every seated player is ready, and the table is full or, with more than two seats, has three players.
  */
 export function setCareerPlayerReady(
   socketId: string,
@@ -475,8 +484,7 @@ export function setCareerPlayerReady(
 
 function allSeatedPlayersReady(room: CareerRoom): boolean {
   return (
-    room.players.length >= 2 &&
-    room.players.length >= room.maxPlayers &&
+    room.players.length >= Math.min(room.maxPlayers, MIN_AT_BIG_TABLE) &&
     room.players.every((p) => p.ready && !!p.socketId && !p.disconnectedAt)
   );
 }
@@ -534,6 +542,63 @@ function cancelAutoStartTimer(
   }
 }
 
+/** Open a Career game table: everyone seated with an equal stake, first turn running. */
+export function openCareerGame(
+  io: Server,
+  gameRoomId: string,
+  table: { ante: number; minBet: number; buyIn: number; maxPlayers: number },
+  players: Pick<CareerPlayer, "userId" | "username" | "socketId" | "avatarId" | "cosmetics">[],
+  metadata: CareerMetadata
+) {
+  const config: TableConfig = {
+    ante: table.ante,
+    startingBankroll: table.buyIn, // Equal stakes; the rest of each account stays out of play
+    minBetPolicy: { type: "fixed", value: table.minBet },
+    maxPlayers: table.maxPlayers,
+    shistri: { enabled: true, percent: SHISTRI_DEFAULT_PERCENT, minChip: SHISTRI_DEFAULT_MIN_CHIP },
+    deckCount: CAREER_TABLE_DECK_POLICY.deckCount,
+    shufflePolicy: CAREER_TABLE_DECK_POLICY.shufflePolicy,
+    deckPolicy: "single_no_reshuffle_until_empty",
+    allowKouppi: true,
+    spectatorsAllowed: true,
+    language: "en",
+    anteProgression: defaultAnteProgression(table.ante),
+  } as TableConfig;
+
+  const seats = players.map((p) => ({
+    id: p.userId,
+    name: p.username,
+    socketId: p.socketId,
+    avatar: { id: p.avatarId },
+    cosmetics: p.cosmetics ?? safePublicCosmetics(p.userId),
+  }));
+  createRoomWithCreator(
+    gameRoomId,
+    seats[0]!,
+    config,
+    undefined, // seed: live games shuffle securely
+    undefined, // password
+    undefined, // publicCode
+    { listedInLobby: false, presetLabel: `Career - ${table.ante} ante` }, // not in the casual lobby
+    metadata
+  );
+  for (const seat of seats.slice(1)) joinRoom(gameRoomId, seat);
+  // Everyone already said Ready before the table was opened.
+  for (const seat of seats) setPlayerReady(gameRoomId, seat.id, true);
+  startRoom(gameRoomId, seats[0]!.id);
+
+  // Join before the first turn, so that nobody misses its clock.
+  for (const seat of seats) io.sockets.sockets.get(seat.socketId)?.join(gameRoomId);
+  runCareerGameKickoff(gameRoomId);
+  // Unit-test / no-IO fallback: ensure at least one startTurn was applied.
+  const started = getRoom(gameRoomId)!;
+  if (started.state && !started.state.turn && started.state.phase === "Round") startFirstTurn(gameRoomId);
+
+  const snapshot = buildStatePayload(getRoom(gameRoomId)!);
+  io.to(gameRoomId).emit("state", snapshot);
+  return { config, snapshot };
+}
+
 /**
  * Trigger the game start when timer expires
  */
@@ -588,75 +653,13 @@ function triggerGameStart(room: CareerRoom, io: Server) {
   // Generate game room ID (prefixed to avoid conflicts with multiplayer)
   const gameRoomId = `career-game-${uuidv4().slice(0, 8)}`;
   
-  // Create game config
-  const gameConfig: TableConfig = {
-    ante: room.ante,
-    startingBankroll: room.buyIn, // Equal stakes; the rest of each account stays out of play
-    minBetPolicy: { type: "fixed", value: room.minBet },
-    maxPlayers: room.maxPlayers,
-    shistri: { enabled: true, percent: SHISTRI_DEFAULT_PERCENT, minChip: SHISTRI_DEFAULT_MIN_CHIP },
-    deckCount: CAREER_TABLE_DECK_POLICY.deckCount,
-    shufflePolicy: CAREER_TABLE_DECK_POLICY.shufflePolicy,
-    deckPolicy: "single_no_reshuffle_until_empty",
-    allowKouppi: true,
-    spectatorsAllowed: true,
-    language: "en",
-    anteProgression: defaultAnteProgression(room.ante),
-  } as TableConfig;
-
   try {
-    // Create the game room with the first player as host
-    const firstPlayer = room.players[0];
-    const gameRoom = createRoomWithCreator(
-      gameRoomId,
-      {
-        id: firstPlayer.userId,
-        name: firstPlayer.username,
-        socketId: firstPlayer.socketId,
-        avatar: {
-          id: firstPlayer.avatarId,
-        },
-        cosmetics: firstPlayer.cosmetics ?? safePublicCosmetics(firstPlayer.userId),
-      },
-      gameConfig,
-      undefined, // seed: live games shuffle securely
-      undefined, // password
-      undefined, // publicCode
-      {
-        listedInLobby: false, // Don't show career games in casual lobby
-        presetLabel: `Career - ${room.ante} ante`,
-      },
-      {
-        matchType: "career",
-        tierId: room.tierId,
-        anteId: room.anteId,
-        careerRoomId: room.id,
-      }
-    );
-
-    // Add remaining players to the game room
-    for (let i = 1; i < room.players.length; i++) {
-      const player = room.players[i];
-      joinRoom(gameRoomId, {
-        id: player.userId,
-        name: player.username,
-        socketId: player.socketId,
-        avatar: {
-          id: player.avatarId,
-        },
-        cosmetics: player.cosmetics ?? safePublicCosmetics(player.userId),
-      });
-    }
-
-    // Career auto-start is server-authoritative: mark everyone ready so startRoom can proceed.
-    // (Casual MP requires explicit Ready; Career countdown already served that purpose.)
-    for (const player of room.players) {
-      setPlayerReady(gameRoomId, player.userId, true);
-    }
-
-    // Start the game shell; turn kickoff runs after sockets join the game room
-    // so they receive the initial `turnTimer` / `state` broadcasts.
-    startRoom(gameRoomId, firstPlayer.userId);
+    const { config: gameConfig, snapshot: gameSnapshot } = openCareerGame(io, gameRoomId, room, room.players, {
+      matchType: "career",
+      tierId: room.tierId,
+      anteId: room.anteId,
+      careerRoomId: room.id,
+    });
 
     // Mark this career room as in-game
     room.status = "in-game";
@@ -667,24 +670,6 @@ function triggerGameStart(room: CareerRoom, io: Server) {
 
     console.log(`[Career] Game room ${gameRoomId} created and started`);
 
-    // Have all player sockets join the game room before turn kickoff broadcasts
-    for (const player of room.players) {
-      const playerSocket = io.sockets.sockets.get(player.socketId);
-      if (playerSocket) {
-        playerSocket.join(gameRoomId);
-      }
-    }
-
-    runCareerGameKickoff(gameRoomId);
-    // Unit-test / no-IO fallback: ensure at least one startTurn was applied.
-    const started = getRoom(gameRoomId);
-    if (started?.state && !started.state.turn && started.state.phase === "Round") {
-      startFirstTurn(gameRoomId);
-    }
-
-    // Get the game state snapshot
-    const gameSnapshot = buildStatePayload(getRoom(gameRoomId)!);
-
     // Emit transition event to all players with game state
     io.to(room.id).emit("career:transitionToGame", {
       careerRoomId: room.id,
@@ -692,9 +677,6 @@ function triggerGameStart(room: CareerRoom, io: Server) {
       config: gameConfig,
       snapshot: gameSnapshot,
     });
-
-    // Also emit the initial game state to the game room
-    io.to(gameRoomId).emit("state", gameSnapshot);
 
   } catch (error) {
     console.error(`[Career] Failed to create game room:`, error);
@@ -893,20 +875,22 @@ export function handleCareerGameEnd(
 
   const placements = [...playerResults]
     .sort((x, y) => y.chipsWon - x.chipsWon)
-    .map((p, i) => ({ ...p, placement: i + 1 }));
+    .map((p, i, all) => ({ ...p, placement: careerRoom.maxPlayers === 2 ? i + 1 : 1 + all.filter((o) => o.chipsWon > p.chipsWon).length }));
+  const firsts = placements.filter((p) => p.placement === 1).length;
 
   try {
-    if (placements.length !== 2 || placements[0]!.chipsWon + placements[1]!.chipsWon !== 0) {
+    if (placements.length < 2 || placements.reduce((sum, p) => sum + p.chipsWon, 0) !== 0) {
       throw new Error(`results do not balance: ${JSON.stringify(placements)}`);
     }
-    settleMatch(careerRoom, placements[0]!, placements[1]!);
+    if (placements.length === 2) settleMatch(careerRoom, placements[0]!, placements[1]!);
+    else settleTable(careerRoom, placements);
   } catch (error) {
     console.error(`[Career] Match ${gameRoomId} was not settled; accounts are unchanged:`, error);
   }
 
   const isDraw = placements[0]?.chipsWon === 0;
   for (const result of placements) {
-    const won = result.placement === 1 && !isDraw;
+    const won = result.placement === 1 && firsts === 1 && !isDraw;
     // Reward system: first-win, missions, season XP (idempotent per event)
     try {
       onCareerMatchFinished({
@@ -956,30 +940,34 @@ function settleMatch(careerRoom: CareerRoom, first: CareerPlayerResult, second: 
     const winnerBalance = creditBankroll(first.userId, chips);
     const loserBalance = creditBankroll(second.userId, -chips);
 
+    // Reduced or no ranking change for very unequal players and for pairs who keep meeting.
+    const share = rankedShare(
+      winner.account.rating,
+      loser.account.rating,
+      countPairMatches(first.userId, second.userId, Date.now() - 24 * 60 * 60 * 1000)
+    );
+
     const applyRating = (
       result: CareerPlayerResult,
       me: ReturnType<typeof seat>,
       opponent: ReturnType<typeof seat>,
-      score: number,
-      placement: number
+      score: number
     ) => {
-      // Performance score: 0-1, from chips won relative to the ante
-      const maxPossibleWin = careerRoom.ante * 2 * 10;
-      const performance = Math.max(0, Math.min(1, (result.chipsWon + maxPossibleWin / 2) / maxPossibleWin));
-      const trophyChange = isDraw
-        ? 0
-        : calculateMultiplayerTrophyChange(me.player.rating, performance, placement, 2);
+      const mine = me.account.rating;
+      const theirs = opponent.account.rating;
+      const trophies = isDraw ? 0 : calculateTrophyChange(mine, theirs, score === 1);
       // updateRatingAndTrophies expects a rating *delta*, not an absolute rating.
-      const delta = calculateNewRating(me.player.rating, opponent.player.rating, score) - me.player.rating;
-      const after = updateRatingAndTrophies(result.userId, delta, trophyChange);
+      const delta = calculateNewRating(mine, theirs, score, me.account.gamesPlayed) - mine;
+      const after = updateRatingAndTrophies(result.userId, Math.round(delta * share), Math.round(trophies * share));
       updateMatchStats(result.userId, score === 1, Math.max(0, result.chipsWon));
+      if (isOn("seasons")) recordSeasonResult(result.userId, Math.round(trophies * share), score === 1);
       return {
-        rating: after.newRating - me.account.rating,
+        rating: after.newRating - mine,
         trophies: after.newTrophies - me.account.trophies,
       };
     };
-    const winnerChange = applyRating(first, winner, loser, isDraw ? 0.5 : 1, 1);
-    const loserChange = applyRating(second, loser, winner, isDraw ? 0.5 : 0, 2);
+    const winnerChange = applyRating(first, winner, loser, isDraw ? 0.5 : 1);
+    const loserChange = applyRating(second, loser, winner, isDraw ? 0.5 : 0);
 
     const matchId = createMatch({
       player1Id: first.userId,
@@ -1001,6 +989,47 @@ function settleMatch(careerRoom: CareerRoom, first: CareerPlayerResult, second: 
       player1HandsWon: first.handsWon,
       player2HandsPlayed: second.handsPlayed,
       player2HandsWon: second.handsWon,
+    });
+  })();
+}
+
+/** The same for 3 to 6 players; `results` start with the most chips. */
+function settleTable(careerRoom: CareerRoom, all: (CareerPlayerResult & { placement: number })[]): void {
+  getRawDb().transaction(() => {
+    // Someone may have deleted the account after leaving the table; the others still get their result.
+    const results = all.filter((r) => getUserById(r.userId));
+    if (results.length < 2) return;
+    const accounts = results.map((r) => getUserById(r.userId)!);
+    const since = Date.now() - 24 * 60 * 60 * 1000;
+    const changes = tableChanges(
+      results.map((r, i) => ({ rating: accounts[i]!.rating, gamesPlayed: accounts[i]!.gamesPlayed, chips: r.chipsWon })),
+      (i, j) => rankedShare(accounts[i]!.rating, accounts[j]!.rating, countPairMatches(results[i]!.userId, results[j]!.userId, since))
+    );
+
+    // A balance cannot go below zero, so the winners share only what the losers really pay.
+    const lost = all.reduce((sum, r) => sum + Math.max(0, -r.chipsWon), 0);
+    const paid = results.reduce((sum, r, i) => sum + Math.min(Math.max(0, -r.chipsWon), accounts[i]!.bankroll), 0);
+    let left = paid;
+    const chips = results.map((r, i) => {
+      if (r.chipsWon <= 0) return -Math.min(-r.chipsWon, accounts[i]!.bankroll);
+      const part = Math.floor((r.chipsWon * paid) / lost);
+      left -= part;
+      return part;
+    });
+    if (results[0]!.chipsWon > 0) chips[0] = chips[0]! + left; // what rounding left over
+
+    results.forEach((r, i) => {
+      creditBankroll(r.userId, chips[i]!);
+      updateRatingAndTrophies(r.userId, changes[i]!.rating, changes[i]!.trophies);
+      const won = r.chipsWon > 0 && r.placement === 1 && results[1]!.placement !== 1;
+      updateMatchStats(r.userId, won, Math.max(0, r.chipsWon));
+      if (isOn("seasons")) recordSeasonResult(r.userId, changes[i]!.trophies, won);
+    });
+    saveTableMatch({
+      anteId: careerRoom.anteId,
+      rounds: Math.max(...results.map((r) => r.handsPlayed)),
+      seconds: careerRoom.startedAt ? Math.floor((Date.now() - careerRoom.startedAt) / 1000) : 0,
+      players: results.map((r, i) => ({ userId: r.userId, placement: r.placement, chips: chips[i]!, ...changes[i]! })),
     });
   })();
 }
@@ -1073,7 +1102,7 @@ export function handleMatchFound(match: MatchFound, io: Server): void {
     return;
   }
 
-  const anteOption = resolveMatchAnte(match.player1.anteId, match.player2.anteId, user1, user2);
+  const anteOption = resolveMatchAnte(match.anteId, match.anteId, user1, user2);
   if (!anteOption) {
     console.error("[Career] No valid ante option found for match");
     io.to(match.player1.socketId).emit("career:error", {

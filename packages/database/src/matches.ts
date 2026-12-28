@@ -260,3 +260,20 @@ export function getHeadToHead(player1Id: string, player2Id: string): {
     totalGames: result.total || 0,
   };
 }
+
+/** Finished matches between two players since a moment in time, whoever sat where, at any table size. */
+export function countPairMatches(userA: string, userB: string, sinceMs: number): number {
+  const row = getRawDb()
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM matches
+          WHERE ((player1_id = @a AND player2_id = @b) OR (player1_id = @b AND player2_id = @a)) AND created_at >= @since)
+         +
+         (SELECT COUNT(*) FROM table_match_players x
+          JOIN table_match_players y ON y.match_id = x.match_id AND y.user_id = @b
+          JOIN table_matches m ON m.id = x.match_id
+          WHERE x.user_id = @a AND m.created_at >= @since) AS n`
+    )
+    .get({ a: userA, b: userB, since: sinceMs }) as { n: number };
+  return row.n;
+}

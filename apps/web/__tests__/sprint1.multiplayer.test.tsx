@@ -85,7 +85,7 @@ describe("Sprint 1 UI", () => {
   it("ConnectionStatusBanner shows reconnecting message", () => {
     mockStore = { connectionStatus: "reconnecting", connected: false };
     render(<ConnectionStatusBanner />);
-    expect(screen.getByText(/Reconnecting to server/i)).toBeInTheDocument();
+    expect(screen.getByText(/Reconnecting/i)).toBeInTheDocument();
   });
 
   it("RoomInvitePanel renders join URL with room code", () => {

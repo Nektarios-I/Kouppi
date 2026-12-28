@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import AuthModal from "@/components/AuthModal";
 import {
   LobbyShell,
@@ -24,6 +24,7 @@ function getApiBase(): string {
 
 export default function FriendsStatsPage() {
   const { user, isLoggedIn, token } = useAuthStore();
+  const signedIn = useSignedIn();
   const [stats, setStats] = useState<FriendsStatsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +64,9 @@ export default function FriendsStatsPage() {
           <Link href="/" className="font-display text-xl font-bold text-gold-light tracking-widest no-underline">
             KOUPPI
           </Link>
-          {isLoggedIn() && user ? (
+          {signedIn && user ? (
             <span className="font-ui text-sm text-gray-300">
-              {user.username}
+              <span translate="no">{user.username}</span>
             </span>
           ) : (
             <HudButton variant="kouppi" size="sm" onClick={() => setShowAuthModal(true)}>
@@ -83,7 +84,7 @@ export default function FriendsStatsPage() {
         </div>
       </header>
 
-      {!isLoggedIn() && (
+      {!signedIn && (
         <LobbyCard title="Sign in required" icon="🔐">
           <p className="text-sm text-gray-400 font-ui mb-4">
             Log in to track games played with friends. Guest sessions are not saved.
@@ -94,19 +95,19 @@ export default function FriendsStatsPage() {
         </LobbyCard>
       )}
 
-      {isLoggedIn() && loading && (
+      {signedIn && loading && (
         <LobbyCard title="Loading" icon="⏳">
-          <p className="text-sm text-gray-500 font-ui">Loading your stats…</p>
+          <p className="text-sm text-gray-400 font-ui">Loading your stats…</p>
         </LobbyCard>
       )}
 
-      {isLoggedIn() && !loading && error && (
+      {signedIn && !loading && error && (
         <LobbyCard title="Error" icon="⚠">
           <p className="text-sm text-error font-ui">{error}</p>
         </LobbyCard>
       )}
 
-      {isLoggedIn() && !loading && stats && (
+      {signedIn && !loading && stats && (
         <>
           <LobbyCard title="Overview" icon="📊">
             <FriendsStatsSummary stats={stats} />
@@ -128,7 +129,7 @@ export default function FriendsStatsPage() {
 
       <div className="mt-8 flex flex-wrap justify-center gap-4">
         <LobbyFooterLink href="/lobby">← Back to lobby</LobbyFooterLink>
-        {isLoggedIn() && stats && stats.gamesPlayed === 0 && (
+        {signedIn && stats && stats.gamesPlayed === 0 && (
           <LobbyFooterLink href="/lobby">Create a room</LobbyFooterLink>
         )}
       </div>

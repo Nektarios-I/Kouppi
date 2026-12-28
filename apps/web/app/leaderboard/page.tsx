@@ -3,23 +3,24 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
-import { useCareerStore } from "@/store/careerStore";
 import TrophyBadge from "@/components/TrophyBadge";
 import { LobbyShell, LobbyCard, LobbyEmpty } from "@/components/game/LobbyUI";
 import { HudButton } from "@/components/game/HudButton";
 import { getServerUrl } from "@/lib/serverUrl";
 import { Avatar } from "@/components/AvatarPicker";
+import SeasonRanking from "@/components/SeasonRanking";
+import { useServerFeatures } from "@/lib/features";
 
 const ARENAS = [
-  { id: 0, name: "All Arenas", minTrophies: 0, color: "#d4af37" },
-  { id: 1, name: "Bronze Arena", minTrophies: 0, color: "#CD7F32" },
-  { id: 2, name: "Silver Arena", minTrophies: 400, color: "#C0C0C0" },
-  { id: 3, name: "Gold Arena", minTrophies: 800, color: "#FFD700" },
-  { id: 4, name: "Platinum Arena", minTrophies: 1200, color: "#E5E4E2" },
-  { id: 5, name: "Diamond Arena", minTrophies: 1600, color: "#B9F2FF" },
-  { id: 6, name: "Master Arena", minTrophies: 2000, color: "#9B59B6" },
-  { id: 7, name: "Champion Arena", minTrophies: 2500, color: "#E74C3C" },
-  { id: 8, name: "Legend Arena", minTrophies: 3000, color: "#F1C40F" },
+  { id: 0, name: "Everyone", color: "#d4af37" },
+  { id: 1, name: "Bronze", color: "#CD7F32" },
+  { id: 2, name: "Silver", color: "#C0C0C0" },
+  { id: 3, name: "Gold", color: "#FFD700" },
+  { id: 4, name: "Platinum", color: "#E5E4E2" },
+  { id: 5, name: "Diamond", color: "#B9F2FF" },
+  { id: 6, name: "Champion", color: "#C08BD9" },
+  { id: 7, name: "Grand Champion", color: "#F0796B" },
+  { id: 8, name: "Legend", color: "#F1C40F" },
 ];
 
 type LeaderboardEntry = {
@@ -30,7 +31,6 @@ type LeaderboardEntry = {
   arena: number;
   arenaName: string;
   gamesWon: number;
-  gamesLost: number;
   gamesPlayed: number;
   winRate: number;
   avatarId: string;
@@ -45,6 +45,8 @@ export default function LeaderboardPage() {
   const [hasMore, setHasMore] = useState(false);
 
   const limit = 25;
+  const { seasons } = useServerFeatures();
+  const [thisMonth, setThisMonth] = useState(false);
 
   useEffect(() => {
     fetchLeaderboard();
@@ -55,16 +57,13 @@ export default function LeaderboardPage() {
     setIsLoading(true);
     try {
       const baseUrl = getServerUrl();
-      const endpoint =
-        selectedArena === 0
-          ? `/api/leaderboard?limit=${limit}&offset=${page * limit}`
-          : `/api/leaderboard/arena/${selectedArena}?limit=${limit}&offset=${page * limit}`;
+      const arena = selectedArena ? `&arena=${selectedArena}` : "";
 
-      const res = await fetch(`${baseUrl}${endpoint}`);
+      const res = await fetch(`${baseUrl}/api/leaderboard?limit=${limit}&offset=${page * limit}${arena}`);
       const data = await res.json();
 
-      if (data.entries) {
-        setLeaderboard(data.entries);
+      if (data.players) {
+        setLeaderboard(data.players);
         setHasMore(data.hasMore);
       }
     } catch (error) {
@@ -96,6 +95,19 @@ export default function LeaderboardPage() {
         <p className="text-gray-400 font-ui">Top players ranked by trophies</p>
       </div>
 
+      {seasons && (
+        <div className="flex justify-center gap-2 mb-6">
+          <HudButton variant={thisMonth ? "ghost" : "primary"} aria-pressed={!thisMonth} onClick={() => setThisMonth(false)}>
+            All time
+          </HudButton>
+          <HudButton variant={thisMonth ? "primary" : "ghost"} aria-pressed={thisMonth} onClick={() => setThisMonth(true)}>
+            This month
+          </HudButton>
+        </div>
+      )}
+
+      {seasons && thisMonth ? <SeasonRanking /> : (
+      <>
       <div className="flex flex-wrap justify-center gap-2 mb-6">
         {ARENAS.map((arena) => (
           <button
@@ -126,7 +138,7 @@ export default function LeaderboardPage() {
           <LobbyEmpty title="No players found in this arena" />
         ) : (
           <>
-            <div className="hidden sm:grid grid-cols-12 gap-2 px-1 pb-2 text-xs text-gray-500 font-ui uppercase tracking-wide border-b border-white/5 mb-2">
+            <div className="hidden sm:grid grid-cols-12 gap-2 px-1 pb-2 text-xs text-gray-400 font-ui uppercase tracking-wide border-b border-white/5 mb-2">
               <div className="col-span-1 text-center">#</div>
               <div className="col-span-5">Player</div>
               <div className="col-span-2 text-center">Trophies</div>
@@ -146,7 +158,7 @@ export default function LeaderboardPage() {
                       isCurrentUser ? "lobby-player-row-me" : ""
                     }`}
                   >
-                    <div className="flex items-center gap-3 sm:col-span-5 flex-1 min-w-0">
+                    <div className="flex items-center gap-3 sm:col-span-5 sm:flex-1 min-w-0">
                       <div
                         className={`w-8 h-8 flex items-center justify-center rounded-full font-display font-bold text-sm shrink-0 ${
                           rank === 1
@@ -163,10 +175,10 @@ export default function LeaderboardPage() {
                       <Avatar avatar={{ id: player.avatarId }} size="md" />
                       <div className="min-w-0">
                         <div className="font-ui font-medium truncate flex items-center gap-2">
-                          {player.username}
+                          <span translate="no">{player.username}</span>
                           {isCurrentUser && <span className="hud-badge text-[10px] py-0">You</span>}
                         </div>
-                        <div className="text-xs text-gray-500 sm:hidden">
+                        <div className="text-xs text-gray-400 sm:hidden">
                           {player.trophies} 🏆 · {player.rating} Elo · {player.winRate}%
                         </div>
                       </div>
@@ -213,6 +225,8 @@ export default function LeaderboardPage() {
             Next →
           </HudButton>
         </div>
+      )}
+      </>
       )}
     </LobbyShell>
   );

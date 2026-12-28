@@ -43,7 +43,7 @@ Play alone against bots, open a room for friends, or climb in career mode. Rooms
 
 | Folder | Contents |
 |---|---|
-| [`apps/web`](apps/web) | Next.js 14 client |
+| [`apps/web`](apps/web) | Next.js 15 client |
 | [`apps/server`](apps/server) | Express and Socket.IO game server |
 | [`packages/game-core`](packages/game-core) | Rules, deck and bots |
 | [`packages/protocol`](packages/protocol) | Message types |

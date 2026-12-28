@@ -11,6 +11,15 @@ services:
     buildCommand: corepack enable && corepack prepare pnpm@10.12.4 --activate && pnpm install --frozen-lockfile && pnpm exec turbo build --filter=@kouppi/server
     startCommand: node apps/server/dist/server.js
     healthCheckPath: /health/ready
+    buildFilter: # a restart ends the games being played, so only the server's own code causes one
+      paths:
+        - apps/server/src/**
+        - apps/server/package.json
+        - packages/*/src/**
+        - packages/*/package.json
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
     envVars:
       - key: NODE_ENV
         value: production

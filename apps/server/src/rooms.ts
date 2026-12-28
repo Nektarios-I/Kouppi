@@ -223,7 +223,8 @@ const DEFAULT_TURN_TIMEOUT = 30;
 // Max consecutive AFKs before auto-kick
 const MAX_AFK_COUNT = 2;
 /** Grace period before removing a disconnected player from a room */
-export const RECONNECT_GRACE_MS = 45_000;
+// Long enough to answer a call or unlock a phone.
+export const RECONNECT_GRACE_MS = 120_000;
 
 /** Intents that clients may send; system flow is server-only */
 export const CLIENT_INTENT_TYPES = new Set(["pass", "bet", "kouppi", "shistri"]);
@@ -296,9 +297,8 @@ export function createRoomWithCreator(
     base.passwordHash = hashRoomPassword(password.trim());
   }
   // Allow custom turn timeout from config
-  if ((config as any)?.turnTimeout) {
-    base.turnTimeout = (config as any).turnTimeout;
-  }
+  const { turnTimeout } = (config ?? {}) as { turnTimeout?: number };
+  if (turnTimeout) base.turnTimeout = turnTimeout;
   return base;
 }
 
@@ -826,7 +826,8 @@ export function handleIntent(id: string, playerId: string, intent: Action): Room
   // Authoritative in-match reward progress for authenticated players
   try {
     const resolution = room.state.lastResolution;
-    if (resolution && (resolution.kind === "bet" || resolution.kind === "kouppi" || resolution.kind === "shistri")) {
+    // Only in Career: friends choose their own stakes, so bets there prove nothing.
+    if (isCareerRoom(room) && resolution && (resolution.kind === "bet" || resolution.kind === "kouppi" || resolution.kind === "shistri")) {
       void import("@kouppi/database").then(({ getUserById, onGameplayRewardEvent }) => {
         const user = getUserById(playerId);
         if (!user) return;
@@ -865,6 +866,7 @@ export function roomsInfo(): Array<{
   maxPlayers: number;
   started: boolean;
   hostId?: string;
+  hostName?: string;
   spectatorsAllowed?: boolean;
   spectatorCount?: number;
   isPrivate?: boolean;
@@ -884,6 +886,7 @@ export function roomsInfo(): Array<{
       maxPlayers: r.maxPlayers,
       started: !!r.state && r.started === true,
       hostId: r.hostId,
+      hostName: r.players.find((p) => p.id === r.hostId)?.name,
       spectatorsAllowed: r.config.spectatorsAllowed ?? true,
       spectatorCount: r.spectators?.length ?? 0,
       isPrivate: !!r.passwordHash,
@@ -1059,6 +1062,8 @@ export function incrementAfkCount(id: string, playerId: string): number {
   
   const player = room.players.find(p => p.id === playerId);
   if (player) {
+    // Away players keep their seat until the reconnect time runs out; their turns just pass.
+    if (player.disconnectedAt) return player.afkCount || 0;
     player.afkCount = (player.afkCount || 0) + 1;
     return player.afkCount;
   }

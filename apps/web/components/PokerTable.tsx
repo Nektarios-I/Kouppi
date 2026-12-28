@@ -133,12 +133,13 @@ export function PokerTable({
           className="table-tilt relative w-full aspect-[16/10] select-none overflow-visible poker-table-surface"
           style={
             {
-              ...glowStyle,
               ["--seat-safe-rx" as string]: `${SEAT_SAFE_ZONE.rx}%`,
               ["--seat-safe-ry" as string]: `${SEAT_SAFE_ZONE.ry}%`,
             } as React.CSSProperties
           }
         >
+          <div className="poker-table-decor absolute inset-0" aria-hidden="true">
+          <div className="absolute inset-0 rounded-[50%]" style={glowStyle} />
           {/* Pedestal skirt */}
           <div
             className="absolute inset-[-5px] sm:inset-[-7px] rounded-[50%]"
@@ -261,7 +262,7 @@ export function PokerTable({
               </span>
             </div>
             <div className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 w-[62%] h-[38%] rounded-[50%] table-action-zone pointer-events-none" />
-            <div className="absolute left-1/2 top-[38%] -translate-x-1/2 -translate-y-1/2 w-[24%] h-[17%] rounded-[50%] table-pot-zone pointer-events-none" />
+            <div className="absolute left-1/2 top-[29%] -translate-x-1/2 -translate-y-1/2 w-[24%] h-[17%] rounded-[50%] table-pot-zone pointer-events-none" />
           </div>
 
           {/* Dealer tray rail (ornamental discs removed — official chip system only) */}
@@ -277,16 +278,16 @@ export function PokerTable({
               }}
             />
           </div>
+          </div>
 
-          <div className="absolute top-[16%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-max max-w-[90%]">
+          <div className="table-message-anchor absolute top-[73%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-max max-w-[90%]">
             <div
-              className="table-dealer-banner px-3 sm:px-5 py-1.5 sm:py-2"
+              className="table-dealer-banner px-3 sm:px-4 py-1"
               role="status"
               aria-label={`Dealer: ${dealerMessage}`}
             >
-              <div className="table-dealer-banner-label font-ui">Dealer</div>
               <div
-                className="table-dealer-banner-message text-gold-light font-display font-semibold text-sm sm:text-lg tracking-[0.25em] text-center truncate drop-shadow-sm"
+                className="table-dealer-banner-message text-gold-light font-display font-semibold text-sm sm:text-base tracking-[0.12em] text-center truncate drop-shadow-sm"
                 aria-live="polite"
               >
                 {dealerMessage}
@@ -295,13 +296,13 @@ export function PokerTable({
           </div>
 
           <div
-            className="table-pot-anchor absolute top-[38%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-[18] flex flex-col items-center gap-1"
+            className="table-pot-anchor absolute top-[29%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-[18] flex flex-col items-center gap-1"
             data-pot-anchor="true"
           >
             <PotChipStack amount={pot} animate />
           </div>
 
-          <div className="table-center-cards-anchor absolute top-[54%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-full flex justify-center px-2">
+          <div className="table-center-cards-anchor absolute top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 w-full flex justify-center px-2">
             {children}
           </div>
 
@@ -319,7 +320,6 @@ export function PokerTable({
         </div>
       </div>
 
-      <div className="h-2 sm:h-0" aria-hidden="true" />
     </div>
   );
 }

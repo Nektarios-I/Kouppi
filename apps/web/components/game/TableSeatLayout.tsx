@@ -11,6 +11,7 @@ import {
   anchorToStyle,
   getSeatLayoutBreakpoint,
   getSeatLayoutConfig,
+  PHONE_LAYOUT_QUERY,
   type SeatLayoutBreakpoint,
 } from "@/components/game/seatLayout";
 
@@ -53,26 +54,40 @@ function useTableBreakpoint(
 
   useEffect(() => {
     const el = containerRef?.current;
+    const phone = window.matchMedia?.(PHONE_LAYOUT_QUERY);
+    let last = 0;
     const update = (width: number) => {
-      setBreakpoint(getSeatLayoutBreakpoint(width));
+      last = width;
+      // Narrow tables on larger screens use the tablet seats: the phone rows need the phone styles.
+      const size = getSeatLayoutBreakpoint(width);
+      setBreakpoint(phone?.matches ? "mobile" : size === "mobile" ? "tablet" : size);
     };
+    const onPhoneChange = () => update(last);
+    phone?.addEventListener?.("change", onPhoneChange);
+    const stop = () => phone?.removeEventListener?.("change", onPhoneChange);
 
     if (el) {
       update(el.getBoundingClientRect().width);
-      if (typeof ResizeObserver === "undefined") return;
+      if (typeof ResizeObserver === "undefined") return stop;
       const ro = new ResizeObserver((entries) => {
         const w = entries[0]?.contentRect.width;
         if (typeof w === "number") update(w);
       });
       ro.observe(el);
-      return () => ro.disconnect();
+      return () => {
+        stop();
+        ro.disconnect();
+      };
     }
 
     // Fallback: viewport width
     const onResize = () => update(window.innerWidth);
     onResize();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      stop();
+      window.removeEventListener("resize", onResize);
+    };
   }, [containerRef]);
 
   return breakpoint;
@@ -154,8 +169,9 @@ export default function TableSeatLayout({
 
   return (
     <>
-      {/* Bankroll chip stacks (z-14) — visual only; exact amount stays on PlayerSeat */}
-      {seatViews.map((player, index) => {
+      {/* Bankroll chip stacks (z-14) — visual only; exact amount stays on PlayerSeat.
+          Phones have no room for them: amounts and bets are shown on the seat itself. */}
+      {breakpoint !== "mobile" && seatViews.map((player, index) => {
         const slot = layout.slots[index];
         if (!slot) return null;
         if (!Number.isFinite(player.bankroll) || player.bankroll <= 0) return null;
@@ -178,7 +194,7 @@ export default function TableSeatLayout({
       })}
 
       {/* Bet / wager layer (z-15) — only when authoritative per-seat bet exists */}
-      {seatViews.map((player, index) => {
+      {breakpoint !== "mobile" && seatViews.map((player, index) => {
         const slot = layout.slots[index];
         if (!slot) return null;
         const amount = player.currentBet ?? 0;
@@ -193,7 +209,6 @@ export default function TableSeatLayout({
             <PlayerBetMarker
               amount={amount}
               isCurrentTurn={player.isCurrentTurn}
-              compact={breakpoint === "mobile"}
             />
           </div>
         );

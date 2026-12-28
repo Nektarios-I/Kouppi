@@ -188,6 +188,8 @@ function SinglePlayerTableBody() {
 
   useEffect(() => {
     if (!ready) return;
+    // The effect can run again before the next render; never start or ante twice.
+    if (useGameStore.getState().state !== state) return;
     if (state.phase === "Lobby") {
       dispatch({ type: "startRound" });
       dispatch({ type: "ante" });
@@ -332,8 +334,8 @@ function SinglePlayerTableBody() {
                   mode: "Single Player",
                   details: [
                     `Ante ${state.config.ante}`,
-                    `${Math.max(0, state.players.length - 1)} bots`,
-                    `${state.config.deckCount ?? 1} deck${(state.config.deckCount ?? 1) > 1 ? "s" : ""}`,
+                    `Bots: ${Math.max(0, state.players.length - 1)}`,
+                    `Decks: ${state.config.deckCount ?? 1}`,
                     state.config.shufflePolicy === "CONTINUOUS_SHOE"
                       ? "Continuous shoe"
                       : "Fresh deck each round",

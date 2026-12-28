@@ -15,13 +15,15 @@ import { Router } from "express";
 import { z } from "zod";
 import { 
   getProfileById,
-  getProfileByUsername,
+  getPublicProfileById,
+  getPublicProfileByUsername,
   updateAvatar,
   getLeaderboard,
   getUserRank,
   getPlayerMatches,
   getRecentMatches,
   ARENAS,
+  type MatchWithPlayers,
 } from "@kouppi/database";
 import { requireAuth, optionalAuth, AuthenticatedRequest } from "../auth/middleware.js";
 
@@ -73,7 +75,7 @@ router.get("/", requireAuth, (req: AuthenticatedRequest, res) => {
  */
 router.get("/:id", optionalAuth, (req: AuthenticatedRequest, res) => {
   try {
-    const profile = getProfileById(req.params.id);
+    const profile = getPublicProfileById(req.params.id);
     if (!profile) {
       res.status(404).json({ success: false, error: "Profile not found" });
       return;
@@ -99,7 +101,7 @@ router.get("/:id", optionalAuth, (req: AuthenticatedRequest, res) => {
  */
 router.get("/username/:username", optionalAuth, (req: AuthenticatedRequest, res) => {
   try {
-    const profile = getProfileByUsername(req.params.username);
+    const profile = getPublicProfileByUsername(req.params.username);
     if (!profile) {
       res.status(404).json({ success: false, error: "Profile not found" });
       return;
@@ -160,6 +162,11 @@ router.get("/", (req, res) => {
   // This won't be reached due to route ordering, use a dedicated router below
 });
 
+/** Chip balances are private: other players' matches are shown without them. */
+function withoutChips({ player1FinalBankroll: _one, player2FinalBankroll: _two, ...match }: MatchWithPlayers) {
+  return match;
+}
+
 export const leaderboardRouter = Router();
 
 /** Read a paging value, kept within bounds: SQLite treats a negative LIMIT as "everything". */
@@ -173,11 +180,13 @@ leaderboardRouter.get("/", (req, res) => {
     const limit = pageNumber(req.query.limit, 50, 1, 100);
     const offset = pageNumber(req.query.offset, 0, 0, 1_000_000);
     
-    const players = getLeaderboard(limit, offset);
+    const arena = pageNumber(req.query.arena, 0, 0, ARENAS.length) || null;
+    const players = getLeaderboard(limit + 1, offset, arena);
     
     res.json({
       success: true,
-      players,
+      players: players.slice(0, limit),
+      hasMore: players.length > limit,
       arenas: ARENAS,
     });
   } catch (error) {
@@ -206,7 +215,7 @@ matchesRouter.get("/", requireAuth, (req: AuthenticatedRequest, res) => {
     
     res.json({
       success: true,
-      matches,
+      matches: matches.map(withoutChips),
     });
   } catch (error) {
     console.error("[Matches] Error:", error);
@@ -222,7 +231,7 @@ matchesRouter.get("/recent", (req, res) => {
     
     res.json({
       success: true,
-      matches,
+      matches: matches.map(withoutChips),
     });
   } catch (error) {
     console.error("[Matches] Error:", error);
@@ -240,7 +249,7 @@ matchesRouter.get("/:userId", optionalAuth, (req: AuthenticatedRequest, res) => 
     
     res.json({
       success: true,
-      matches,
+      matches: matches.map(withoutChips),
       isOwnMatches: req.user?.userId === req.params.userId,
     });
   } catch (error) {

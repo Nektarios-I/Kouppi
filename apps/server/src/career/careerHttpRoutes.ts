@@ -5,7 +5,7 @@
 import { Router } from "express";
 import { getUserById } from "@kouppi/database";
 import { requireAuth, AuthenticatedRequest } from "../auth/middleware.js";
-import { CAREER_TIERS } from "./tiers.js";
+import { CAREER_TIERS, offeredStakes } from "./tiers.js";
 
 const careerRouter = Router();
 
@@ -26,12 +26,13 @@ careerRouter.get("/tiers", requireAuth, (req: AuthenticatedRequest, res) => {
       return;
     }
 
+    const offered = offeredStakes(user);
     const tiers = CAREER_TIERS.map((tier) => ({
       ...tier,
       accessible: user.rating >= tier.minRating,
       antes: tier.antes.map((ante) => ({
         ...ante,
-        canAfford: user.bankroll >= ante.buyIn,
+        canAfford: offered.includes(ante.id),
       })),
     }));
 

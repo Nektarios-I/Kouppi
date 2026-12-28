@@ -73,9 +73,10 @@ export default function Chat({ collapsed = false }: { collapsed?: boolean }) {
           setIsOpen(true);
         }}
         className="chat-fab"
+        aria-label={unreadCount > 0 ? `Open chat, ${unreadCount} unread` : "Open chat"}
       >
-        <span className="text-xl">💬</span>
-        <span>Chat</span>
+        <span className="text-xl" aria-hidden="true">💬</span>
+        <span className="chat-fab__label">Chat</span>
         {unreadCount > 0 && (
           <span className="hud-badge hud-badge-gold text-xs py-0.5">
             {unreadCount > 99 ? "99+" : unreadCount}
@@ -105,7 +106,7 @@ export default function Chat({ collapsed = false }: { collapsed?: boolean }) {
 
       <div className="chat-messages">
         {chatMessages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-500 font-ui">
+          <div className="flex flex-col items-center justify-center h-full text-gray-400 font-ui">
             <span className="text-3xl mb-2 opacity-40">♠</span>
             <span className="text-sm">No messages yet</span>
             <span className="text-xs">Be the first to say hi!</span>
@@ -126,12 +127,12 @@ export default function Chat({ collapsed = false }: { collapsed?: boolean }) {
             return (
               <div key={msg.id} className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}>
                 <div className="flex items-center gap-1 mb-0.5 font-ui">
-                  <span className={`text-xs font-medium ${isOwn ? "text-gold" : "text-success"}`}>
+                  <span translate={isOwn ? undefined : "no"} className={`text-xs font-medium ${isOwn ? "text-gold" : "text-success"}`}>
                     {isOwn ? "You" : msg.playerName}
                   </span>
-                  <span className="text-xs text-gray-500">{formatTime(msg.timestamp)}</span>
+                  <span className="text-xs text-gray-400">{formatTime(msg.timestamp)}</span>
                 </div>
-                <div className={`chat-bubble ${isOwn ? "chat-bubble-own" : "chat-bubble-other"}`}>
+                <div translate="no" className={`chat-bubble ${isOwn ? "chat-bubble-own" : "chat-bubble-other"}`}>
                   {msg.message}
                 </div>
               </div>

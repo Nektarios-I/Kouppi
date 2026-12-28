@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore, useSignedIn } from "@/store/authStore";
 import { useCareerStore } from "@/store/careerStore";
 import AuthModal from "@/components/AuthModal";
 import TrophyBadge, { RatingBadge } from "@/components/TrophyBadge";
@@ -12,6 +12,7 @@ import { HudButton } from "@/components/game/HudButton";
 import AvatarPicker, { Avatar } from "@/components/AvatarPicker";
 import { useRewardStore } from "@/store/rewardStore";
 import { getBadgeLabel, getTitleLabel } from "@/lib/cosmetics";
+import { useServerFeatures } from "@/lib/features";
 import { normalizeAvatarConfig, type AvatarConfig } from "@/lib/avatars";
 import {
   patchProfileAvatar,
@@ -37,9 +38,11 @@ function CareerTitleLine() {
 
 export default function CareerPage() {
   const { user, token, isLoggedIn, logout, refreshUser } = useAuthStore();
+  const signedIn = useSignedIn();
   const { leaderboard, fetchLeaderboard, isLoadingLeaderboard } = useCareerStore();
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [joinedLabel, setJoinedLabel] = useState<string | null>(null);
+  const { tournaments } = useServerFeatures();
 
   const handleAvatarChange = (next: AvatarConfig) => {
     if (!token) return;
@@ -75,7 +78,7 @@ export default function CareerPage() {
             KOUPPI
           </Link>
 
-          {isLoggedIn() && user ? (
+          {signedIn && user ? (
             <div className="flex items-center gap-3 flex-wrap justify-end">
               <Link href="/rewards" className="no-underline">
                 <HudButton variant="ghost" size="sm">
@@ -89,8 +92,13 @@ export default function CareerPage() {
                 size="sm"
               />
               <span className="font-ui text-sm text-gray-300 hidden sm:inline">
-                {user.username}
+                <span translate="no">{user.username}</span>
               </span>
+              <Link href="/account" className="no-underline">
+                <HudButton variant="ghost" size="sm">
+                  Account
+                </HudButton>
+              </Link>
               <HudButton variant="ghost" size="sm" onClick={logout}>
                 Logout
               </HudButton>
@@ -114,12 +122,12 @@ export default function CareerPage() {
 
       <div className="grid md:grid-cols-2 gap-6 sm:gap-8">
         <div className="space-y-5">
-          {isLoggedIn() && user && (
+          {signedIn && user && (
             <LobbyCard title="Your Profile" icon="◎">
               <div className="flex items-center gap-4 mb-4">
                 <Avatar avatar={{ id: user.avatarId }} size="lg" />
                 <div>
-                  <div className="font-display text-xl font-bold text-gold-light">{user.username}</div>
+                  <div translate="no" className="font-display text-xl font-bold text-gold-light">{user.username}</div>
                   <CareerTitleLine />
                   <div className="text-gray-400 text-sm font-ui">
                     {joinedLabel ? `Joined ${joinedLabel}` : "Career player"}
@@ -128,7 +136,7 @@ export default function CareerPage() {
               </div>
 
               <div className="mb-4">
-                <p className="text-xs text-gray-500 font-ui uppercase tracking-wide mb-2">
+                <p className="text-xs text-gray-400 font-ui uppercase tracking-wide mb-2">
                   Change avatar
                 </p>
                 <AvatarPicker
@@ -140,13 +148,13 @@ export default function CareerPage() {
 
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="career-stat-tile">
-                  <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Bankroll</div>
+                  <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Bankroll</div>
                   <div className="text-xl font-display font-bold text-gold">
                     {user.bankroll.toLocaleString()}
                   </div>
                 </div>
                 <div className="career-stat-tile">
-                  <div className="text-xs text-gray-500 font-ui uppercase tracking-wide">Win Rate</div>
+                  <div className="text-xs text-gray-400 font-ui uppercase tracking-wide">Win Rate</div>
                   <div className="text-xl font-display font-bold text-white">
                     {user.gamesPlayed > 0
                       ? `${Math.round((user.gamesWon / user.gamesPlayed) * 100)}%`
@@ -172,6 +180,14 @@ export default function CareerPage() {
           )}
 
           <CareerLobby />
+
+          {tournaments && (
+            <Link href="/tournament" className="no-underline block">
+              <HudButton variant="kouppi" fullWidth>
+                Tournaments
+              </HudButton>
+            </Link>
+          )}
 
           <div className="flex gap-3">
             <Link href="/lobby" className="flex-1 no-underline">
@@ -201,7 +217,7 @@ export default function CareerPage() {
               <div className="w-8 h-8 border-2 border-gold/30 border-t-gold rounded-full animate-spin" />
             </div>
           ) : leaderboard.length === 0 ? (
-            <p className="text-center py-12 text-gray-500 font-ui">No players yet. Be the first!</p>
+            <p className="text-center py-12 text-gray-400 font-ui">No players yet. Be the first!</p>
           ) : (
             <div className="space-y-2">
               {leaderboard.slice(0, 10).map((player, index) => (
@@ -225,15 +241,15 @@ export default function CareerPage() {
                     </div>
                     <Avatar avatar={{ id: player.avatarId }} size="md" />
                     <div className="min-w-0">
-                      <div className="font-ui font-medium truncate">{player.username}</div>
-                      <div className="text-xs text-gray-500">
-                        {player.gamesPlayed} games · {player.winRate}% win
+                      <div translate="no" className="font-ui font-medium truncate">{player.username}</div>
+                      <div className="text-xs text-gray-400">
+                        {`${player.gamesPlayed} games · ${player.winRate}% won`}
                       </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-display font-bold text-gold">{player.trophies}</div>
-                    <div className="text-xs text-gray-500">{player.arenaName}</div>
+                    <div className="text-xs text-gray-400">{player.arenaName}</div>
                   </div>
                 </div>
               ))}

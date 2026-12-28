@@ -2,6 +2,7 @@ import { createKouppiServer } from "./serverFactory.js";
 import { attachRedisAdapterIfConfigured } from "./redisAdapter.js";
 import { initRedisServices } from "./redisClient.js";
 import { parseCorsOrigins } from "./config/corsOrigins.js";
+import { rememberCrash } from "./security/crash.js";
 
 // Last resort: one unexpected error must not end every live game.
 // Before the server is listening there is nothing to protect, so startup errors still exit.
@@ -9,6 +10,7 @@ let listening = false;
 function onUnexpectedError(kind: string, error: unknown) {
   console.error(`[Server] ${kind}:`, error);
   if (!listening) process.exit(1);
+  rememberCrash(kind, error);
 }
 process.on("uncaughtException", (error) => onUnexpectedError("uncaughtException", error));
 process.on("unhandledRejection", (reason) => onUnexpectedError("unhandledRejection", reason));

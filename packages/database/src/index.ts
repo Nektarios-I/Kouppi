@@ -30,7 +30,13 @@ export {
   getLeaderboard,
   getUserRank,
   deleteUser,
+  isNameTaken,
+  setBlocked,
+  listBlocked,
+  getPublicProfileById,
+  getPublicProfileByUsername,
   type User,
+  type PublicProfile,
   type UserProfile,
 } from "./users.js";
 
@@ -83,6 +89,7 @@ export {
 // Matches
 export {
   createMatch,
+  countPairMatches,
   completeMatch,
   getMatchById,
   getPlayerMatches,
@@ -131,7 +138,18 @@ export {
   getMatchmakingRange,
   isMatchmakingCompatible,
   calculateNewRating,
-  calculateMultiplayerTrophyChange,
+  MAX_RANKED_GAP,
+  rankedShare,
   type MatchResult,
 } from "./rating.js";
+export {
+  tableChanges, saveTableMatch,
+  seasonOf, previousSeason, recordSeasonResult, getSeasonRanking, seasonWinners, getSeasonMedals, MATCHES_FOR_MEDAL,
+  saveTournamentResult, countTournamentWins,
+  savePushDevice, getPushDevices, removePushDevice,
+  type SeasonRow, type PushDevice,
+} from "./later.js";
+export { nameKey } from "./names.js";
+export { createRecoveryCodes, countRecoveryCodes, resetPasswordWithCode } from "./recovery.js";
+export { saveReport, saveCrash, countOpenReports, listReports, setReportDone, removeOldReports, type NewReport, type Report } from "./reports.js";
 export { backupCloud, checkBackup, restoreBackup } from "./backup.js";

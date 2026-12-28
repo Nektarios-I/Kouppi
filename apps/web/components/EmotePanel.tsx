@@ -27,7 +27,7 @@ export default function EmotePanel() {
     EMOTE_CATEGORIES.find((cat) => cat.id === activeCategory) || EMOTE_CATEGORIES[0];
 
   return (
-    <div className="fixed bottom-4 left-4 z-50">
+    <div className="emote-corner">
       <button
         type="button"
         onClick={() => {
@@ -36,8 +36,10 @@ export default function EmotePanel() {
         }}
         className="emote-fab"
         title="Send Emote"
+        aria-label="Send a reaction"
+        aria-expanded={isOpen}
       >
-        <span className="text-3xl">😀</span>
+        <span className="text-2xl">😀</span>
       </button>
 
       {isOpen && (
@@ -94,7 +96,7 @@ export default function EmotePanel() {
             ))}
           </div>
 
-          <p className="text-xs text-gray-500 mt-3 text-center font-ui">
+          <p className="text-xs text-gray-400 mt-3 text-center font-ui">
             Click an emote to send it to all players
           </p>
         </div>

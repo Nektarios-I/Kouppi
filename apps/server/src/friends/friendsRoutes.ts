@@ -9,8 +9,10 @@ import {
   listFriends,
   listPendingRequests,
   searchUsersByUsername,
+  getUserById,
 } from "@kouppi/database";
 import { requireAuth, AuthenticatedRequest } from "../auth/middleware.js";
+import { notify } from "../notifications/push.js";
 
 const router = Router();
 
@@ -86,6 +88,8 @@ router.post("/request", requireAuth, (req: AuthenticatedRequest, res) => {
       res.status(400).json({ success: false, error: result.error, code: result.error });
       return;
     }
+    const { toUserId } = result.request;
+    notify(req.app.get("io"), toUserId, { kind: "friend", from: { id: req.user.userId, name: getUserById(req.user.userId)?.username ?? "?" } });
     res.json({ success: true, request: result.request });
   } catch (error) {
     console.error("[Friends] Send request failed:", error);

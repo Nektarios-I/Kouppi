@@ -74,3 +74,7 @@ id_rsa*
 *.sqlite3
 *.sqlite-*
 **/data/*.db*
+
+# Local copy of Node 20, made by scripts/use-node20.ps1
+.tools/
+*.tsbuildinfo

@@ -214,6 +214,33 @@ export function spinRewardWheel(userId: string, nowMs: number = Date.now(), rng?
   };
 }
 
+const CASUAL_GAMES_PER_DAY = 3;
+const CASUAL_MIN_HANDS = 10;
+
+/**
+ * In a room among friends the players choose the stakes and can decide who wins. So only
+ * taking part counts there, for real games, a few times a day. Wins, pots and chips do not.
+ */
+function countCasualGame(event: MatchRewardEvent, nowMs: number): boolean {
+  if ((event.handsPlayed ?? 0) < CASUAL_MIN_HANDS) return false;
+  const day = getDailyPeriodKey(nowMs);
+  for (let game = 1; game <= CASUAL_GAMES_PER_DAY; game++) {
+    const xp = applyRewardGrant({
+      userId: event.userId,
+      idempotencyKey: `casual_xp:${event.userId}:${day}:${game}`,
+      kind: "match_xp",
+      grant: { seasonXp: MATCH_PARTICIPATION_XP },
+      meta: { mode: event.mode, eventId: event.eventId },
+    });
+    if (!xp.applied) continue;
+    bumpMissionProgress(event.userId, "play_matches", 1, nowMs);
+    bumpMissionProgress(event.userId, "multiplayer_matches", 1, nowMs);
+    syncAchievements(event.userId);
+    return true;
+  }
+  return false;
+}
+
 /**
  * Authoritative match completion hook (Career or logged-in multiplayer).
  */
@@ -228,12 +255,12 @@ export function onMatchFinished(event: MatchRewardEvent, nowMs: number = Date.no
   ensureRewardUserState(event.userId);
   ensureMissionAssignments(event.userId, nowMs);
 
-  bumpMissionProgress(event.userId, "play_matches", 1, nowMs);
-  if (event.mode === "career") {
-    bumpMissionProgress(event.userId, "career_matches", 1, nowMs);
-  } else {
-    bumpMissionProgress(event.userId, "multiplayer_matches", 1, nowMs);
+  if (event.mode !== "career") {
+    return { firstWin: null, matchXpApplied: countCasualGame(event, nowMs) };
   }
+
+  bumpMissionProgress(event.userId, "play_matches", 1, nowMs);
+  bumpMissionProgress(event.userId, "career_matches", 1, nowMs);
   if (event.won) {
     bumpMissionProgress(event.userId, "win_matches", 1, nowMs);
   }
@@ -247,12 +274,11 @@ export function onMatchFinished(event: MatchRewardEvent, nowMs: number = Date.no
 
   let firstWin: ReturnType<typeof tryGrantFirstWinOfDay> = null;
   // First-win is a session trigger for Career (authoritative ranked results)
-  if (event.won && event.mode === "career") {
+  if (event.won) {
     firstWin = tryGrantFirstWinOfDay(event.userId, nowMs);
   }
 
-  let xp = MATCH_PARTICIPATION_XP + (event.won ? MATCH_WIN_XP : 0);
-  if (event.mode === "career") xp += CAREER_MATCH_EXTRA_XP;
+  const xp = MATCH_PARTICIPATION_XP + (event.won ? MATCH_WIN_XP : 0) + CAREER_MATCH_EXTRA_XP;
 
   const xpGrant = applyRewardGrant({
     userId: event.userId,
