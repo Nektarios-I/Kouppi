@@ -6,9 +6,10 @@ import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcrypt";
 import { DEFAULT_AVATAR_ID, resolveAvatarId } from "@kouppi/protocol";
 import { getRawDb } from "./client.js";
+import { nameKey } from "./names.js";
 import { getArenaForTrophies, getTrophyFloor, ARENAS } from "./schema.js";
 
-const SALT_ROUNDS = 10;
+export const SALT_ROUNDS = 10;
 const DEFAULT_BANKROLL = 1000;
 const DEFAULT_RATING = 1200;
 
@@ -40,6 +41,9 @@ export interface User {
   
   // Avatar (avatar_emoji column stores catalog id)
   avatarId: string;
+
+  /** Set when the owner of the game blocked this account. */
+  blockedAt: number | null;
 }
 
 /**
@@ -63,6 +67,14 @@ export interface UserProfile {
   avatarId: string;
 }
 
+/** What other players may see: no chips, no earnings and no login times. */
+export type PublicProfile = Omit<UserProfile, "bankroll" | "totalEarnings" | "lastLoginAt">;
+
+function toPublicProfile(profile: UserProfile): PublicProfile {
+  const { bankroll: _chips, totalEarnings: _earnings, lastLoginAt: _login, ...open } = profile;
+  return open;
+}
+
 /**
  * Convert database row to User object
  */
@@ -82,6 +94,7 @@ function rowToUser(row: any): User {
     gamesWon: row.games_won,
     totalEarnings: row.total_earnings,
     avatarId: resolveAvatarId(row.avatar_emoji),
+    blockedAt: row.blocked_at ?? null,
   };
 }
 
@@ -109,6 +122,37 @@ function userToProfile(user: User): UserProfile {
   };
 }
 
+/** Whether an account other than `exceptId` has this name or one that looks the same. */
+export function isNameTaken(name: string, exceptId = ""): boolean {
+  const key = nameKey(name);
+  if (!key) return false;
+  return !!getRawDb().prepare("SELECT 1 FROM users WHERE username_key = ? AND id != ?").get(key, exceptId);
+}
+
+/** Block or unblock an account. Blocking also ends its logins. */
+export function setBlocked(userId: string, blocked: boolean): boolean {
+  const db = getRawDb();
+  const { changes } = db.prepare("UPDATE users SET blocked_at = ? WHERE id = ?").run(blocked ? Date.now() : null, userId);
+  if (blocked) db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  return changes > 0;
+}
+
+export function listBlocked(): { id: string; username: string; blockedAt: number }[] {
+  return getRawDb()
+    .prepare("SELECT id, username, blocked_at AS blockedAt FROM users WHERE blocked_at IS NOT NULL ORDER BY blocked_at DESC")
+    .all() as { id: string; username: string; blockedAt: number }[];
+}
+
+export function getPublicProfileById(id: string): PublicProfile | null {
+  const profile = getProfileById(id);
+  return profile && toPublicProfile(profile);
+}
+
+export function getPublicProfileByUsername(username: string): PublicProfile | null {
+  const profile = getProfileByUsername(username);
+  return profile && toPublicProfile(profile);
+}
+
 /**
  * Create a new user account
  */
@@ -132,14 +176,17 @@ export async function createUser(
     throw new Error("Password must be at least 6 characters");
   }
   
-  // Check if username exists
-  const existing = db.prepare("SELECT id FROM users WHERE username = ? COLLATE NOCASE").get(username);
-  if (existing) {
+  // Check if the username, or one that looks like it, exists
+  if (isNameTaken(username)) {
     throw new Error("Username already taken");
   }
   
   // Hash password
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  // Someone may have taken the name during the hashing.
+  if (isNameTaken(username)) {
+    throw new Error("Username already taken");
+  }
   
   // Create user
   const id = uuidv4();
@@ -151,8 +198,8 @@ export async function createUser(
       id, username, password_hash, created_at, last_login_at,
       bankroll, rating, trophies, highest_trophies, arena,
       games_played, games_won, total_earnings,
-      avatar_emoji, avatar_color, avatar_border
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      avatar_emoji, avatar_color, avatar_border, username_key
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   
   stmt.run(
@@ -171,7 +218,8 @@ export async function createUser(
     0,
     avatarId,
     avatar?.color ?? AVATAR_COLOR_FILLER,
-    avatar?.border ?? AVATAR_BORDER_FILLER
+    avatar?.border ?? AVATAR_BORDER_FILLER,
+    nameKey(username)
   );
   
   const user = getUserById(id);
@@ -368,16 +416,17 @@ export function updateAvatar(
 /**
  * Get leaderboard by trophies
  */
-export function getLeaderboard(limit: number = 100, offset: number = 0): UserProfile[] {
+export function getLeaderboard(limit: number = 100, offset: number = 0, arena: number | null = null): PublicProfile[] {
   const db = getRawDb();
   
   const rows = db.prepare(`
-    SELECT * FROM users 
+    SELECT * FROM users
+    WHERE blocked_at IS NULL AND (? IS NULL OR arena = ?)
     ORDER BY trophies DESC, rating DESC 
     LIMIT ? OFFSET ?
-  `).all(limit, offset) as any[];
+  `).all(arena, arena, limit, offset) as any[];
   
-  return rows.map(row => userToProfile(rowToUser(row)));
+  return rows.map(row => toPublicProfile(userToProfile(rowToUser(row))));
 }
 
 /**
@@ -398,10 +447,15 @@ export function getUserRank(userId: string): number {
 }
 
 /**
- * Delete a user account
+ * Delete a user account and everything that names it. The database removes logins, matches,
+ * friends, rewards and recovery codes by itself; the rest is done here.
  */
 export function deleteUser(userId: string): boolean {
   const db = getRawDb();
-  const result = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
-  return result.changes > 0;
+  return db.transaction(() => {
+    db.prepare("DELETE FROM casual_session_players WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM reports WHERE target_id = ?").run(userId);
+    db.prepare("UPDATE reports SET reporter_id = NULL, reporter_name = NULL WHERE reporter_id = ?").run(userId);
+    return db.prepare("DELETE FROM users WHERE id = ?").run(userId).changes > 0;
+  })();
 }

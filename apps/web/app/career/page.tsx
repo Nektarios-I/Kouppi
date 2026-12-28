@@ -92,6 +92,11 @@ export default function CareerPage() {
               <span className="font-ui text-sm text-gray-300 hidden sm:inline">
                 {user.username}
               </span>
+              <Link href="/account" className="no-underline">
+                <HudButton variant="ghost" size="sm">
+                  Account
+                </HudButton>
+              </Link>
               <HudButton variant="ghost" size="sm" onClick={logout}>
                 Logout
               </HudButton>

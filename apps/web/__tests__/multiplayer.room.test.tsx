@@ -40,7 +40,6 @@ vi.mock("../components/MultiplayerTableGraphics", () => ({
 }));
 
 vi.mock("../components/Chat", () => ({ default: () => null }));
-vi.mock("../components/SoundControl", () => ({ default: () => null }));
 vi.mock("../components/EmotePanel", () => ({ default: () => null }));
 
 import RoomPage from "@/app/room/[id]/page";

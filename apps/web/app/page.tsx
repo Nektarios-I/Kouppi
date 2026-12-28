@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { PreGameShell } from "@/components/game/LobbyUI";
+import ReportButton from "@/components/ReportButton";
 import { HudButton } from "@/components/game/HudButton";
 import { useRemoteGameStore } from "@/store/remoteGameStore";
 
@@ -57,6 +58,7 @@ export default function HomePage() {
             <Link href="/terms" className="text-gold/70 hover:text-gold-light underline">
               Terms
             </Link>
+            <ReportButton className="text-gold/70 hover:text-gold-light underline">Report a problem</ReportButton>
             <Link href="/3d-preview" className="text-gold/70 hover:text-gold-light underline">
               3D preview
             </Link>

@@ -16,10 +16,6 @@ vi.mock("next/dynamic", () => ({
   },
 }));
 
-vi.mock("@/components/SoundControl", () => ({
-  __esModule: true,
-  default: () => null,
-}));
 
 import Page from "@/app/play/single/page";
 

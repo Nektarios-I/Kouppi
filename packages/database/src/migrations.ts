@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
-import { CASUAL_SCHEMA_SQL, FRIENDS_SCHEMA_SQL } from "./schema.js";
+import { ACCOUNT_SCHEMA_SQL, CASUAL_SCHEMA_SQL, FRIENDS_SCHEMA_SQL } from "./schema.js";
+import { nameKey } from "./names.js";
 import { REWARD_SCHEMA_SQL } from "./rewards/schema.js";
 
 function ensureColumn(db: Database.Database, table: string, column: string, ddl: string): void {
@@ -21,6 +22,14 @@ export function runMigrations(db: Database.Database): void {
     db.exec("ALTER TABLE users ADD COLUMN casual_mvp_count INTEGER NOT NULL DEFAULT 0");
   }
 
+  ensureColumn(db, "users", "username_key", "username_key TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "users", "blocked_at", "blocked_at INTEGER");
+  // Not unique: accounts made before this rule may look alike, and they keep their names.
+  const withoutKey = db.prepare("SELECT id, username FROM users WHERE username_key = ''").all() as { id: string; username: string }[];
+  const setKey = db.prepare("UPDATE users SET username_key = ? WHERE id = ?");
+  for (const u of withoutKey) setKey.run(nameKey(u.username), u.id);
+
+  db.exec(ACCOUNT_SCHEMA_SQL);
   db.exec(CASUAL_SCHEMA_SQL);
   db.exec(FRIENDS_SCHEMA_SQL);
   db.exec(REWARD_SCHEMA_SQL);

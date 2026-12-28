@@ -25,8 +25,8 @@ describe("authStore AUTH-NET-001 client errors", () => {
     const { useAuthStore } = await import("@/store/authStore");
     useAuthStore.setState({ token: null, user: null, error: null, isLoading: false });
 
-    const ok = await useAuthStore.getState().register("player_one", "password123");
-    expect(ok).toBe(false);
+    const ok = await useAuthStore.getState().register("player_one", "password123", true);
+    expect(ok).toBeNull();
     const error = useAuthStore.getState().error;
     expect(error).toContain(AUTH_NETWORK_USER_MESSAGE);
     expect(error).not.toBe("Failed to fetch");
@@ -41,8 +41,8 @@ describe("authStore AUTH-NET-001 client errors", () => {
     const { useAuthStore } = await import("@/store/authStore");
     useAuthStore.setState({ token: null, user: null, error: null, isLoading: false });
 
-    const ok = await useAuthStore.getState().register("ab", "12");
-    expect(ok).toBe(false);
+    const ok = await useAuthStore.getState().register("ab", "12", true);
+    expect(ok).toBeNull();
     expect(useAuthStore.getState().error).toBe("Invalid input");
     expect(useAuthStore.getState().error).not.toContain(AUTH_NETWORK_USER_MESSAGE);
   });
@@ -56,8 +56,8 @@ describe("authStore AUTH-NET-001 client errors", () => {
     const { useAuthStore } = await import("@/store/authStore");
     useAuthStore.setState({ token: null, user: null, error: null, isLoading: false });
 
-    const ok = await useAuthStore.getState().register("taken_user", "password123");
-    expect(ok).toBe(false);
+    const ok = await useAuthStore.getState().register("taken_user", "password123", true);
+    expect(ok).toBeNull();
     expect(useAuthStore.getState().error).toBe("Username already taken");
   });
 
@@ -91,8 +91,8 @@ describe("authStore AUTH-NET-001 client errors", () => {
     const { useAuthStore } = await import("@/store/authStore");
     useAuthStore.setState({ token: null, user: null, error: null, isLoading: false });
 
-    const ok = await useAuthStore.getState().register("player_one", "password123");
-    expect(ok).toBe(false);
+    const ok = await useAuthStore.getState().register("player_one", "password123", true);
+    expect(ok).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(useAuthStore.getState().error).toContain(AUTH_NETWORK_USER_MESSAGE);
   });

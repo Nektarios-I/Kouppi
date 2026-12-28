@@ -249,7 +249,7 @@ type RemoteStore = {
   // Spectator actions
   joinAsSpectator: (roomId: string, password?: string) => Promise<{ success: boolean; error?: string; code?: string }>;
   leaveSpectator: () => void;
-  reportPlayer: (targetId: string, reason: string) => Promise<{ success: boolean; error?: string }>;
+  reportPlayer: (targetId: string, reason: string, details?: string) => Promise<{ success: boolean; error?: string }>;
   banPlayer: (targetId: string) => Promise<{ success: boolean; error?: string; code?: string }>;
   setRoomChatMuted: (muted: boolean) => Promise<{ success: boolean; error?: string }>;
   mutePlayerChat: (targetId: string, muted: boolean) => Promise<{ success: boolean; error?: string }>;
@@ -1284,11 +1284,11 @@ export const useRemoteGameStore = create<RemoteStore>((set, get) => ({
     });
   },
 
-  reportPlayer: (targetId, reason) => {
+  reportPlayer: (targetId, reason, details) => {
     const { socket, roomId } = get();
     if (!socket || !roomId) return Promise.resolve({ success: false, error: "Not in a room" });
     return new Promise((resolve) => {
-      socket.emit("reportPlayer", { roomId, targetId, reason }, (err: any) => {
+      socket.emit("reportPlayer", { roomId, targetId, reason, details }, (err: any) => {
         if (err) resolve({ success: false, error: formatSocketError(err.code, err.message) });
         else resolve({ success: true });
       });

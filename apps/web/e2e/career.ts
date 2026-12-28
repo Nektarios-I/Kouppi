@@ -25,7 +25,7 @@ export async function player(browser: Browser): Promise<Player> {
   const page = await context.newPage();
   const username = `e2e_${Math.random().toString(36).slice(2, 10)}`;
   const reply = await page.request.post(`${SERVER}/api/auth/register`, {
-    data: { username, password: "password123" },
+    data: { username, password: "password123", ageConfirmed: true },
     headers: { "x-forwarded-for": username },
   });
   expect(reply.ok(), await reply.text()).toBe(true);

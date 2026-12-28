@@ -141,7 +141,7 @@ describe("login and registration limits", () => {
 
   it("limits new accounts per address", async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 11; i++) statuses.push((await post("register", { username: `new_${n++}_${i}`, password: "password123" })).status);
+    for (let i = 0; i < 11; i++) statuses.push((await post("register", { username: `new_${n++}_${i}`, password: "password123", ageConfirmed: true })).status);
     expect(statuses.slice(0, 10).every((s) => s === 201)).toBe(true);
     expect(statuses[10]).toBe(429);
   }, 20000);

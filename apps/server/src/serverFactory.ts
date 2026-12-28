@@ -18,6 +18,7 @@ import {
   getPlayerJoinSessionToken, getSpectatorJoinSessionToken, roomsInfoAsync,
   demoteBankruptPlayers,
 } from "./rooms.js";
+import { ownerRouter, reportRouter, withoutSecrets } from "./reportRoutes.js";
 import type { TableConfig } from "@kouppi/game-core";
 import {
   SHISTRI_DEFAULT_MIN_CHIP,
@@ -28,7 +29,8 @@ import { applyAction } from "@kouppi/game-core";
 
 // Career Mode imports
 import {
-  closeDatabase, connectCloud, getDatabase, cleanupExpiredSessions, isDatabaseReady, startCloudDatabase,
+  closeDatabase, connectCloud, getDatabase, cleanupExpiredSessions, isDatabaseReady, isNameTaken, removeOldReports, saveReport,
+  startCloudDatabase,
   type CloudDatabase, type CloudDatabaseOptions,
 } from "@kouppi/database";
 import { authRoutes } from "./auth/index.js";
@@ -90,7 +92,11 @@ function identityError(code: string): { code: string; message: string } {
     message:
       code === "auth_required"
         ? "That player ID belongs to an account. Please sign in again."
-        : "Invalid player",
+        : code === "name_taken"
+          ? "That name belongs to another player. Please choose another one."
+          : code === "account_blocked"
+            ? "This account has been blocked by the owner of the game."
+            : "Invalid player",
   };
 }
 
@@ -103,15 +109,49 @@ function isRegisteredId(id: string): boolean {
   }
 }
 
+function isBlockedId(id: string): boolean {
+  try {
+    return !!getUserById(id)?.blockedAt;
+  } catch {
+    return false;
+  }
+}
+
+function belongsToAnother(name: string, userId?: string): boolean {
+  try {
+    return isNameTaken(name, userId);
+  } catch {
+    return false;
+  }
+}
+
+type JoinIdentity =
+  | { identity: { id: string; name: string; avatar?: AvatarConfig; cosmetics?: PlayerCosmetics } }
+  | { error: string };
+
+/** Who sits down, and under which name. Nobody may use the name of someone else's account. */
 function resolveJoinIdentity(
+  wanted: { id: string; name: string; avatar?: AvatarConfig },
+  authToken: string | undefined,
+  skipCareerDatabase: boolean,
+  /** The seat the client already has here, proved with its own secret. */
+  seat?: { name: string }
+): JoinIdentity {
+  if (!skipCareerDatabase && isBlockedId(wanted.id)) return { error: "account_blocked" };
+  const result = findIdentity(wanted, authToken, skipCareerDatabase, !!seat);
+  if ("error" in result || skipCareerDatabase) return result;
+  const { identity } = result;
+  if (!belongsToAnother(identity.name, identity.id)) return result;
+  return seat ? { identity: { ...identity, name: seat.name } } : { error: "name_taken" };
+}
+
+function findIdentity(
   identity: { id: string; name: string; avatar?: AvatarConfig },
   authToken: string | undefined,
   skipCareerDatabase: boolean,
   /** The client proved with the seat's own secret that this ID is already theirs here. */
-  ownsSeat = false
-): {
-  identity: { id: string; name: string; avatar?: AvatarConfig; cosmetics?: PlayerCosmetics };
-} | { error: string } {
+  ownsSeat: boolean
+): JoinIdentity {
   // Chat uses this ID for messages from the server itself.
   if (identity.id === "system") return { error: "bad_request" };
   const guest =
@@ -219,6 +259,13 @@ export function createKouppiServer(opts?: {
 
   const app = express();
   const corsOriginOption = createCorsOriginOption(opts?.corsOrigin ?? "*");
+  app.disable("x-powered-by");
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
   app.use(cors({ origin: corsOriginOption }));
   app.use(express.json({ limit: "16kb" }));
 
@@ -255,6 +302,8 @@ export function createKouppiServer(opts?: {
   app.use("/api/friends", friendsRoutes);
   app.use("/api/career", careerHttpRoutes);
   app.use("/api/rewards", rewardsRoutes);
+  app.use("/api/reports", reportRouter);
+  app.use("/api/owner", ownerRouter);
 
   // Oversized or broken request bodies get the same JSON error shape as everything else.
   app.use((error: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -272,6 +321,8 @@ export function createKouppiServer(opts?: {
     transports: websocketOnly ? ["websocket"] : ["websocket", "polling"],
     maxHttpBufferSize: 32 * 1024, // the largest real message is a few KB
   });
+
+  app.set("io", io); // for routes that end connections
 
   app.get("/health/ready", (_req, res) => {
     res.json({
@@ -305,11 +356,17 @@ export function createKouppiServer(opts?: {
 
   const DECISION_TIMEOUT_SEC = 30;
   
+  let nextReportCleanup = 0;
+
   // Periodic cleanup of empty rooms (every 30 seconds)
   const cleanupInterval = setInterval(() => {
     const cleaned = cleanupEmptyRooms();
     if (cleaned > 0) {
       console.log(`[Cleanup] Removed ${cleaned} empty room(s)`);
+    }
+    if (usesDatabase && isDatabaseReady() && Date.now() >= nextReportCleanup) {
+      nextReportCleanup = Date.now() + 60 * 60_000;
+      runSafely("report_cleanup", removeOldReports);
     }
   }, 30000);
 
@@ -687,7 +744,7 @@ export function createKouppiServer(opts?: {
           { id: data.player.id, name: playerName, avatar: data.player.avatar },
           data.authToken,
           !!opts?.skipCareerDatabase,
-          returning
+          returning ? existingRoom.players.find((p) => p.id === data.player.id) : undefined
         );
         if ("error" in playerResolved) {
           const err = identityError(playerResolved.error);
@@ -980,6 +1037,8 @@ export function createKouppiServer(opts?: {
           const target =
             room.players.find((p) => p.id === payload.targetId) ||
             room.spectators?.find((s) => s.id === payload.targetId);
+          if (!checkRateLimit("reportPlayer", 5, 0, cb)) return;
+          markRateLimit("reportPlayer");
           const validReasons = new Set(["harassment", "spam", "inappropriate", "cheating", "other"]);
           if (!validReasons.has(payload.reason)) {
             cb?.({ code: "bad_request", message: "Invalid report reason" });
@@ -994,6 +1053,18 @@ export function createKouppiServer(opts?: {
             reason: payload.reason,
             details: payload.details?.slice(0, 200) || null,
           });
+          if (usesDatabase && isDatabaseReady()) {
+            const account = (id: string) => (isRegisteredId(id) ? id : null);
+            saveReport({
+              kind: "player",
+              reporterId: account(reporter.id),
+              reporterName: reporter.name,
+              targetId: account(payload.targetId),
+              targetName: target?.name ?? "unknown",
+              reason: payload.reason,
+              details: payload.details && withoutSecrets(payload.details.slice(0, 1000)),
+            });
+          }
           cb?.(null);
         } catch (e: any) {
           cb?.({ code: "report_failed", message: e?.message || String(e) });
@@ -1726,7 +1797,7 @@ export function createKouppiServer(opts?: {
           { id: spectator.id, name: spectatorName, avatar: spectator.avatar },
           data.authToken,
           !!opts?.skipCareerDatabase,
-          returning
+          returning ? room.spectators?.find((p) => p.id === spectator.id) : undefined
         );
         if ("error" in spectatorResolved) {
           const err = identityError(spectatorResolved.error);

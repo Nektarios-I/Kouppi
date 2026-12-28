@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
+import RecoveryCodes from "@/components/RecoveryCodes";
 import { HudButton } from "@/components/game/HudButton";
 import { LobbyInput, LobbyField, LobbyAlert } from "@/components/game/LobbyUI";
 
@@ -11,8 +13,19 @@ interface AuthModalProps {
   initialMode?: "login" | "register";
 }
 
+type Mode = "login" | "register" | "reset";
+
+const TEXT: Record<Mode, { title: string; intro: string; button: string; busy: string }> = {
+  login: { title: "Welcome Back", intro: "Sign in to continue your career", button: "Sign In", busy: "Signing in…" },
+  register: { title: "Create Account", intro: "Start your competitive journey", button: "Create Account", busy: "Creating account…" },
+  reset: { title: "New Password", intro: "Use one of the recovery codes you saved", button: "Set new password", busy: "Checking…" },
+};
+
 export default function AuthModal({ isOpen, onClose, initialMode = "login" }: AuthModalProps) {
-  const [mode, setMode] = useState<"login" | "register">(initialMode);
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [code, setCode] = useState("");
+  const [oldEnough, setOldEnough] = useState(false);
+  const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,14 +33,33 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [localError, setLocalError] = useState("");
 
-  const { login, register, isLoading, error, clearError } = useAuthStore();
+  const { login, register, resetPassword, isLoading, error, clearError } = useAuthStore();
+
+  const switchTo = (next: Mode) => {
+    setMode(next);
+    setLocalError("");
+    clearError();
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  };
+  const close = () => {
+    // The window stays in the page: the next person on this phone must not find these.
+    setUsername("");
+    setPassword("");
+    setConfirmPassword("");
+    setCode("");
+    setOldEnough(false);
+    setNewCodes(null);
+    switchTo(initialMode);
+    onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError("");
     clearError();
 
-    if (mode === "register") {
+    if (mode !== "login") {
       if (password !== confirmPassword) {
         setLocalError("Passwords do not match");
         return;
@@ -36,6 +68,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
         setLocalError("Password must be at least 6 characters");
         return;
       }
+    }
+    if (mode === "reset") {
+      if (await resetPassword(username, code, password)) close();
+      return;
+    }
+    if (mode === "register") {
       if (username.length < 3) {
         setLocalError("Username must be at least 3 characters");
         return;
@@ -49,11 +87,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
         return;
       }
 
-      const success = await register(username, password);
-      if (success) onClose();
+      const codes = await register(username, password, oldEnough);
+      if (codes?.length) setNewCodes(codes);
+      else if (codes) close();
     } else {
       const success = await login(username, password);
-      if (success) onClose();
+      if (success) close();
     }
   };
 
@@ -66,7 +105,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
       <div className="game-modal-panel w-full max-w-md relative">
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           className="absolute top-2 right-2 h-11 w-11 text-gray-400 hover:text-white transition-colors"
           aria-label="Close"
         >
@@ -75,15 +114,17 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
 
         <div className="game-modal-header !mb-4">
           <h2 className="font-display text-xl sm:text-2xl font-bold text-gold-light tracking-wide">
-            {mode === "login" ? "Welcome Back" : "Create Account"}
+            {newCodes ? "Save Your Codes" : TEXT[mode].title}
           </h2>
           <p className="text-gray-400 text-sm font-ui mt-1">
-            {mode === "login"
-              ? "Sign in to continue your career"
-              : "Start your competitive journey"}
+            {newCodes ? "Your account is ready" : TEXT[mode].intro}
           </p>
         </div>
 
+        {newCodes ? (
+          <RecoveryCodes codes={newCodes} onDone={close} />
+        ) : (
+        <>
         <form onSubmit={handleSubmit} className="space-y-4">
           {displayError && (
             <LobbyAlert variant="error" onDismiss={() => { setLocalError(""); clearError(); }}>
@@ -101,7 +142,20 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
             />
           </LobbyField>
 
-          <LobbyField label="Password">
+          {mode === "reset" && (
+            <LobbyField label="Recovery code">
+              <LobbyInput
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="XXXX-XXXX-XXXX-XXXX"
+                autoComplete="off"
+                autoCapitalize="characters"
+                required
+              />
+            </LobbyField>
+          )}
+
+          <LobbyField label={mode === "reset" ? "New password" : "Password"}>
             <div className="relative">
               <LobbyInput
                 type={showPassword ? "text" : "password"}
@@ -124,7 +178,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
             </div>
           </LobbyField>
 
-          {mode === "register" && (
+          {mode !== "login" && (
             <LobbyField label="Confirm password">
               <div className="relative">
                 <LobbyInput
@@ -149,35 +203,51 @@ export default function AuthModal({ isOpen, onClose, initialMode = "login" }: Au
             </LobbyField>
           )}
 
+          {mode === "register" && (
+            <label className="flex items-start gap-3 min-h-11 text-sm text-gray-300 font-ui">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-5 w-5 shrink-0"
+                checked={oldEnough}
+                onChange={(e) => setOldEnough(e.target.checked)}
+                required
+              />
+              <span>
+                I am 13 or older, and I have read the{" "}
+                <Link href="/privacy" target="_blank" className="text-gold underline">
+                  privacy page
+                </Link>
+                .
+              </span>
+            </label>
+          )}
+
           <div className="game-modal-footer game-modal-footer--inline">
           <HudButton type="submit" variant="kouppi" size="lg" fullWidth disabled={isLoading}>
-            {isLoading
-              ? mode === "login"
-                ? "Signing in…"
-                : "Creating account…"
-              : mode === "login"
-                ? "Sign In"
-                : "Create Account"}
+            {isLoading ? TEXT[mode].busy : TEXT[mode].button}
           </HudButton>
           </div>
         </form>
 
-        <p className="text-gray-500 text-sm text-center mt-5 font-ui">
+        {mode === "login" && (
+          <p className="text-center mt-4">
+            <button type="button" onClick={() => switchTo("reset")} className="min-h-11 text-sm text-gray-300 underline font-ui">
+              Forgot your password?
+            </button>
+          </p>
+        )}
+        <p className="text-gray-400 text-sm text-center mt-2 font-ui">
           {mode === "login" ? "Don't have an account?" : "Already have an account?"}{" "}
           <button
             type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setLocalError("");
-              clearError();
-              setShowPassword(false);
-              setShowConfirmPassword(false);
-            }}
-            className="text-gold hover:text-gold-light font-medium"
+            onClick={() => switchTo(mode === "login" ? "register" : "login")}
+            className="min-h-11 text-gold hover:text-gold-light font-medium"
           >
             {mode === "login" ? "Sign up" : "Sign in"}
           </button>
         </p>
+        </>
+        )}
       </div>
     </div>
   );

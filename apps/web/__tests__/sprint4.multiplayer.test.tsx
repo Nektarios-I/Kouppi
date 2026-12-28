@@ -6,8 +6,8 @@ describe("Sprint 4 legal pages", () => {
   it("privacy page renders policy summary", async () => {
     const Privacy = (await import("@/app/privacy/page")).default;
     render(<Privacy />);
-    expect(screen.getByText(/Privacy Policy/i)).toBeInTheDocument();
-    expect(screen.getByText(/do not sell personal data/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Privacy" })).toBeInTheDocument();
+    expect(screen.getByText(/sells no data/i)).toBeInTheDocument();
   });
 
   it("terms page renders acceptable use rules", async () => {

@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { useRemoteGameStore, type AvatarConfig } from "@/store/remoteGameStore";
 import { lastSeatRoom, takeLastSeat } from "@/lib/lastSeat";
 import { saveGuest } from "@/lib/guestName";
+import { formatSocketError } from "@/lib/errorMessages";
 import { useAuthStore } from "@/store/authStore";
 import dynamic from "next/dynamic";
 import Chat from "../../../components/Chat";
@@ -246,6 +247,9 @@ export default function RoomPage() {
   const handleSetName = () => {
     if (!localName.trim()) return;
     setIdentity(saveGuest(localName.trim(), playerId), localName.trim());
+    setJoinErrorCode(null);
+    setJoinAttempted(false);
+    clearError();
 
     if (!playerAvatar) {
       const newAvatar = getDefaultAvatar();
@@ -397,16 +401,19 @@ export default function RoomPage() {
     else showToast(result.error || "Could not update chat mute", "error");
   };
 
-  if (!playerName && !isCareerGame) {
+  const nameRefused = !roomId && (joinErrorCode === "name_taken" || joinErrorCode === "inappropriate_name");
+  if ((!playerName || nameRefused) && !isCareerGame) {
     return (
       <PreGameShell>
         <PreGameCard
           title="Enter Your Name"
           subtitle={<>To join room: <strong className="text-gold-light">{decodedRoomId}</strong></>}
         >
+          {nameRefused && <LobbyAlert variant="error">{formatSocketError(joinErrorCode!)}</LobbyAlert>}
           <div className="flex flex-col sm:flex-row gap-3">
             <LobbyInput
               placeholder="Your name…"
+              aria-label="Your name"
               value={localName}
               onChange={(e) => setLocalName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSetName()}

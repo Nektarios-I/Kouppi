@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
-import { useCareerStore } from "@/store/careerStore";
 import TrophyBadge from "@/components/TrophyBadge";
 import { LobbyShell, LobbyCard, LobbyEmpty } from "@/components/game/LobbyUI";
 import { HudButton } from "@/components/game/HudButton";
@@ -11,15 +10,15 @@ import { getServerUrl } from "@/lib/serverUrl";
 import { Avatar } from "@/components/AvatarPicker";
 
 const ARENAS = [
-  { id: 0, name: "All Arenas", minTrophies: 0, color: "#d4af37" },
-  { id: 1, name: "Bronze Arena", minTrophies: 0, color: "#CD7F32" },
-  { id: 2, name: "Silver Arena", minTrophies: 400, color: "#C0C0C0" },
-  { id: 3, name: "Gold Arena", minTrophies: 800, color: "#FFD700" },
-  { id: 4, name: "Platinum Arena", minTrophies: 1200, color: "#E5E4E2" },
-  { id: 5, name: "Diamond Arena", minTrophies: 1600, color: "#B9F2FF" },
-  { id: 6, name: "Master Arena", minTrophies: 2000, color: "#9B59B6" },
-  { id: 7, name: "Champion Arena", minTrophies: 2500, color: "#E74C3C" },
-  { id: 8, name: "Legend Arena", minTrophies: 3000, color: "#F1C40F" },
+  { id: 0, name: "Everyone", color: "#d4af37" },
+  { id: 1, name: "Bronze", color: "#CD7F32" },
+  { id: 2, name: "Silver", color: "#C0C0C0" },
+  { id: 3, name: "Gold", color: "#FFD700" },
+  { id: 4, name: "Platinum", color: "#E5E4E2" },
+  { id: 5, name: "Diamond", color: "#B9F2FF" },
+  { id: 6, name: "Champion", color: "#C08BD9" },
+  { id: 7, name: "Grand Champion", color: "#F0796B" },
+  { id: 8, name: "Legend", color: "#F1C40F" },
 ];
 
 type LeaderboardEntry = {
@@ -30,7 +29,6 @@ type LeaderboardEntry = {
   arena: number;
   arenaName: string;
   gamesWon: number;
-  gamesLost: number;
   gamesPlayed: number;
   winRate: number;
   avatarId: string;
@@ -55,16 +53,13 @@ export default function LeaderboardPage() {
     setIsLoading(true);
     try {
       const baseUrl = getServerUrl();
-      const endpoint =
-        selectedArena === 0
-          ? `/api/leaderboard?limit=${limit}&offset=${page * limit}`
-          : `/api/leaderboard/arena/${selectedArena}?limit=${limit}&offset=${page * limit}`;
+      const arena = selectedArena ? `&arena=${selectedArena}` : "";
 
-      const res = await fetch(`${baseUrl}${endpoint}`);
+      const res = await fetch(`${baseUrl}/api/leaderboard?limit=${limit}&offset=${page * limit}${arena}`);
       const data = await res.json();
 
-      if (data.entries) {
-        setLeaderboard(data.entries);
+      if (data.players) {
+        setLeaderboard(data.players);
         setHasMore(data.hasMore);
       }
     } catch (error) {
@@ -146,7 +141,7 @@ export default function LeaderboardPage() {
                       isCurrentUser ? "lobby-player-row-me" : ""
                     }`}
                   >
-                    <div className="flex items-center gap-3 sm:col-span-5 flex-1 min-w-0">
+                    <div className="flex items-center gap-3 sm:col-span-5 sm:flex-1 min-w-0">
                       <div
                         className={`w-8 h-8 flex items-center justify-center rounded-full font-display font-bold text-sm shrink-0 ${
                           rank === 1

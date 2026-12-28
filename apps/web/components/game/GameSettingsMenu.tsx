@@ -7,6 +7,7 @@ import { useTableEffectsStore } from "@/store/tableEffectsStore";
 import type { TableEffectsLevel, TableSoundPreference } from "@/lib/tableEventFeedback/types";
 import type { AvatarConfig } from "@/lib/avatars";
 import AvatarPicker from "@/components/AvatarPicker";
+import ReportButton from "@/components/ReportButton";
 import TableThemeSelector from "./TableThemeSelector";
 import { HudButton } from "./HudButton";
 import { useOverlayDialog } from "./useOverlayDialog";
@@ -47,8 +48,7 @@ export default function GameSettingsMenu({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<SettingsTab>("appearance");
   const close = useCallback(() => setOpen(false), []);
-  const { masterVolume, sfxVolume, musicVolume, setMasterVolume, setSfxVolume, setMusicVolume } =
-    useSounds();
+  const { masterVolume, sfxVolume, setMasterVolume, setSfxVolume } = useSounds();
   const effects = useTableEffectsStore((state) => state.effects);
   const tableSound = useTableEffectsStore((state) => state.sound);
   const setEffects = useTableEffectsStore((state) => state.setEffects);
@@ -77,7 +77,6 @@ export default function GameSettingsMenu({
   const volumeRows = [
     { label: "Master volume", value: masterVolume, set: setMasterVolume },
     { label: "Sound effects", value: sfxVolume, set: setSfxVolume },
-    { label: "Music", value: musicVolume, set: setMusicVolume },
   ];
 
   return (
@@ -252,6 +251,7 @@ export default function GameSettingsMenu({
                   >
                     How to play KOUPPI
                   </Link>
+                  <ReportButton className="game-settings-link">Report a player or a problem</ReportButton>
                 </section>
 
                 {hostControls ? (

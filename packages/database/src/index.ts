@@ -30,7 +30,13 @@ export {
   getLeaderboard,
   getUserRank,
   deleteUser,
+  isNameTaken,
+  setBlocked,
+  listBlocked,
+  getPublicProfileById,
+  getPublicProfileByUsername,
   type User,
+  type PublicProfile,
   type UserProfile,
 } from "./users.js";
 
@@ -136,4 +142,7 @@ export {
   rankedShare,
   type MatchResult,
 } from "./rating.js";
+export { nameKey } from "./names.js";
+export { createRecoveryCodes, countRecoveryCodes, resetPasswordWithCode } from "./recovery.js";
+export { saveReport, listReports, setReportDone, removeOldReports, type NewReport, type Report } from "./reports.js";
 export { backupCloud, checkBackup, restoreBackup } from "./backup.js";

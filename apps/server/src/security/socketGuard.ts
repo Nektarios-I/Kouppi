@@ -1,6 +1,7 @@
 import type { Socket } from "socket.io";
 import { logServerEvent } from "./log.js";
 import { SOCKET_PAYLOADS } from "./socketPayloads.js";
+import { rememberAccount } from "./userSockets.js";
 
 type Reply = (err: { code: string; message: string }) => void;
 
@@ -66,6 +67,7 @@ export function guardSocket(
         return;
       }
       runSafely(event, async () => {
+        rememberAccount(socket, parsed.data);
         try {
           await handler(parsed.data, ack);
         } catch (error) {

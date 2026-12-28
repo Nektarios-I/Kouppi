@@ -21,6 +21,7 @@ function start() {
     env: { ...process.env, PORT, DATABASE_PATH: join(dir, "k.db"), JWT_SECRET: "browser-tests-only-not-a-real-secret",
       RENDER: "true", // believe x-forwarded-for, so that every test player has an own address
       CAREER_COUNTDOWN_SECONDS: "2",
+      OWNER_USERNAME: "e2e_owner",
     },
   });
 }

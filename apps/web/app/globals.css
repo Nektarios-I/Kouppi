@@ -2776,6 +2776,10 @@ body {
 }
 
 .game-settings-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-align: start;
   color: var(--gs-chrome-accent-text);
   text-decoration: underline;
 }

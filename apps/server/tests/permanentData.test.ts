@@ -82,7 +82,7 @@ afterAll(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 describe("before the data is ready", () => {
   it("refuses logins with a clear message, keeps casual play open, then recovers", async () => {
     const url = await startServer(true);
-    const res = await post(url, "login", { username: "maria", password: "password123" });
+    const res = await post(url, "login", { username: "maria", password: "password123", ageConfirmed: true });
     expect(res.status).toBe(503);
     expect(await res.json()).toMatchObject({ success: false, code: "database_unavailable" });
     expect(await fetch(`${url}/health/ready`).then((r) => r.json())).toMatchObject({ ok: true, database: false });
@@ -97,7 +97,7 @@ describe("before the data is ready", () => {
 
     link.down = false;
     await until(isDatabaseReady);
-    expect((await post(url, "register", { username: "maria", password: "password123" })).status).toBeLessThan(300);
+    expect((await post(url, "register", { username: "maria", password: "password123", ageConfirmed: true })).status).toBeLessThan(300);
     s.close();
   });
 });
@@ -148,7 +148,7 @@ describe("shutdown and deploy", () => {
     await inCloud("UPDATE kouppi_server SET wanted = 'newer' RETURNING id");
     expect((await closed).reason).toBe("server_restarting");
     await until(async () => (await inCloud("SELECT owner FROM kouppi_server"))[0].owner === "newer");
-    expect((await post(url, "login", { username: a.username, password: "password123" })).status).toBe(503);
+    expect((await post(url, "login", { username: a.username, password: "password123", ageConfirmed: true })).status).toBe(503);
     const s = await connect(url);
     const refused = await ask(s, "createRoom", { roomId: "x-room", config: {}, creator: { id: "p1", name: "One" } });
     expect(refused.err.code).toBe("server_restarting");
@@ -188,18 +188,18 @@ describe("the real server program", () => {
 
   it("an account survives the program being killed and started again", async () => {
     const first = await launch();
-    expect((await post(first.url, "register", { username: "eleni", password: "password123" })).status).toBeLessThan(300);
+    expect((await post(first.url, "register", { username: "eleni", password: "password123", ageConfirmed: true })).status).toBeLessThan(300);
     await until(async () => (await inCloud("SELECT id FROM users")).length === 1);
     const dead = gone(first.child);
     first.child.kill("SIGKILL");
     await dead;
     const second = await launch(); // waits for the dead server's claim to run out
-    expect((await post(second.url, "login", { username: "eleni", password: "password123" })).status).toBe(200);
+    expect((await post(second.url, "login", { username: "eleni", password: "password123", ageConfirmed: true })).status).toBe(200);
   }, 60000);
 
   it.skipIf(process.platform === "win32")("SIGTERM saves and exits cleanly", async () => {
     const { url, child } = await launch();
-    await post(url, "register", { username: "petros", password: "password123" });
+    await post(url, "register", { username: "petros", password: "password123", ageConfirmed: true });
     const code = gone(child);
     child.kill("SIGTERM");
     expect(await code).toBe(0);
